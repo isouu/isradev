@@ -82,9 +82,17 @@ export default function Contact() {
           website: formData.website,
         }),
       });
-      const result = await response.json();
+
+      const responseText = await response.text();
+      let result = {};
+      try {
+        result = responseText ? JSON.parse(responseText) : {};
+      } catch (parseErr) {
+        console.error("Failed to parse /api/contact response as JSON:", parseErr, responseText);
+      }
+
       if (!response.ok) {
-        throw new Error(result.error || t.contact.defaultError);
+        throw new Error(result.error || (responseText.trim() && !responseText.startsWith("<") ? responseText : t.contact.defaultError));
       }
 
       if (!result.delivered && result.emailJsConfig) {

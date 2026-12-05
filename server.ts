@@ -487,130 +487,164 @@ async function startServer() {
   app.post(
     "/api/contact",
     async (req: Request, res: Response) => {
-      const body =
-        req.body && typeof req.body === "object" && !Array.isArray(req.body)
-          ? (req.body as ContactPayload)
-          : {};
+      try {
+        const body =
+          req.body && typeof req.body === "object" && !Array.isArray(req.body)
+            ? (req.body as ContactPayload)
+            : {};
 
-      if (
-        body.website !== undefined &&
-        body.website !== null &&
-        (typeof body.website !== "string" || body.website.trim() !== "")
-      ) {
-        return res.status(400).json({
+        if (
+          body.website !== undefined &&
+          body.website !== null &&
+          (typeof body.website !== "string" || body.website.trim() !== "")
+        ) {
+          return res.status(400).json({
+            ok: false,
+            code: "INVALID_SUBMISSION",
+            error: "Invalid form submission.",
+          });
+        }
+
+        const validation = validateContactPayload(body);
+        if ("error" in validation) {
+          return res.status(400).json({ ok: false, error: validation.error });
+        }
+
+        let delivered = false;
+        let deliveryMethod = "none";
+        let deliveryError: string | undefined;
+
+        // 1. Attempt EmailJS delivery if configured
+        try {
+          if (await sendViaEmailJs(validation.data)) {
+            delivered = true;
+            deliveryMethod = "EmailJS";
+          }
+        } catch (err) {
+          logContactDeliveryError(err);
+          deliveryError = err instanceof Error ? err.message : "EmailJS delivery failed";
+        }
+
+        // 2. Attempt Resend delivery if not yet delivered
+        if (!delivered) {
+          try {
+            if (await sendViaResend(validation.data)) {
+              delivered = true;
+              deliveryMethod = "Resend";
+            }
+          } catch (err) {
+            logContactDeliveryError(err);
+            deliveryError = err instanceof Error ? err.message : "Resend delivery failed";
+          }
+        }
+
+        // 3. Attempt SMTP delivery if not yet delivered
+        if (!delivered) {
+          try {
+            if (await sendViaSmtp(validation.data)) {
+              delivered = true;
+              deliveryMethod = "SMTP";
+            }
+          } catch (err) {
+            logContactDeliveryError(err);
+            deliveryError = err instanceof Error ? err.message : "SMTP delivery failed";
+          }
+        }
+
+        // Safely store every received message so none are lost
+        const saved = await saveMessage(
+          validation.data,
+          delivered,
+          deliveryMethod,
+          deliveryError
+        );
+
+        const publicEmailJsConfig = !delivered ? getPublicEmailJsConfig() : null;
+
+        console.log(
+          `[Contact Form] Received message from "${validation.data.name}" <${validation.data.email}>. Delivery status: ${
+            delivered
+              ? `Sent via ${deliveryMethod}`
+              : publicEmailJsConfig
+                ? "Delegating email delivery to browser EmailJS"
+                : "Saved to inbox (email notification not configured/unavailable)"
+          }`
+        );
+
+        return res.json({
+          ok: true,
+          delivered,
+          id: saved.id,
+          emailJsConfig: publicEmailJsConfig,
+          message: delivered
+            ? "Message sent and delivered via email."
+            : "Message received and saved to portfolio inbox.",
+        });
+      } catch (handlerErr) {
+        console.error("[Contact API Error - Uncaught Exception]:", handlerErr);
+        return res.status(500).json({
           ok: false,
-          code: "INVALID_SUBMISSION",
-          error: "Invalid form submission.",
+          error: handlerErr instanceof Error ? handlerErr.message : "Internal server error while processing message.",
         });
       }
-
-      const validation = validateContactPayload(body);
-      if ("error" in validation) {
-        return res.status(400).json({ ok: false, error: validation.error });
-      }
-
-      let delivered = false;
-      let deliveryMethod = "none";
-      let deliveryError: string | undefined;
-
-      // 1. Attempt EmailJS delivery if configured
-      try {
-        if (await sendViaEmailJs(validation.data)) {
-          delivered = true;
-          deliveryMethod = "EmailJS";
-        }
-      } catch (err) {
-        logContactDeliveryError(err);
-        deliveryError = err instanceof Error ? err.message : "EmailJS delivery failed";
-      }
-
-      // 2. Attempt Resend delivery if not yet delivered
-      if (!delivered) {
-        try {
-          if (await sendViaResend(validation.data)) {
-            delivered = true;
-            deliveryMethod = "Resend";
-          }
-        } catch (err) {
-          logContactDeliveryError(err);
-          deliveryError = err instanceof Error ? err.message : "Resend delivery failed";
-        }
-      }
-
-      // 3. Attempt SMTP delivery if not yet delivered
-      if (!delivered) {
-        try {
-          if (await sendViaSmtp(validation.data)) {
-            delivered = true;
-            deliveryMethod = "SMTP";
-          }
-        } catch (err) {
-          logContactDeliveryError(err);
-          deliveryError = err instanceof Error ? err.message : "SMTP delivery failed";
-        }
-      }
-
-      // Safely store every received message so none are lost
-      const saved = await saveMessage(
-        validation.data,
-        delivered,
-        deliveryMethod,
-        deliveryError
-      );
-
-      const publicEmailJsConfig = !delivered ? getPublicEmailJsConfig() : null;
-
-      console.log(
-        `[Contact Form] Received message from "${validation.data.name}" <${validation.data.email}>. Delivery status: ${
-          delivered
-            ? `Sent via ${deliveryMethod}`
-            : publicEmailJsConfig
-              ? "Delegating email delivery to browser EmailJS"
-              : "Saved to inbox (email notification not configured/unavailable)"
-        }`
-      );
-
-      return res.json({
-        ok: true,
-        delivered,
-        id: saved.id,
-        emailJsConfig: publicEmailJsConfig,
-        message: delivered
-          ? "Message sent and delivered via email."
-          : "Message received and saved to portfolio inbox.",
-      });
     }
   );
 
   // Get stored messages for admin
   app.get("/api/contact/messages", async (_req: Request, res: Response) => {
-    const messages = await getStoredMessages();
-    return res.json({ ok: true, messages });
+    try {
+      const messages = await getStoredMessages();
+      return res.json({ ok: true, messages });
+    } catch (err) {
+      console.error("[API Error] Get messages failed:", err);
+      return res.status(500).json({ ok: false, error: "Failed to retrieve messages." });
+    }
   });
 
   // Update delivery status after browser-side EmailJS fallback succeeds
   app.patch("/api/contact/messages/:id", async (req: Request, res: Response) => {
-    const id = req.params.id;
-    if (!id || typeof id !== "string") {
-      return res.status(400).json({ ok: false, error: "Missing message id." });
+    try {
+      const id = req.params.id;
+      if (!id || typeof id !== "string") {
+        return res.status(400).json({ ok: false, error: "Missing message id." });
+      }
+      const deliveryMethod =
+        typeof req.body?.deliveryMethod === "string" &&
+        req.body.deliveryMethod.trim()
+          ? req.body.deliveryMethod.trim().slice(0, 80)
+          : "EmailJS";
+      const success = await markMessageDelivered(id, deliveryMethod);
+      return res.json({ ok: success });
+    } catch (err) {
+      console.error("[API Error] Update message status failed:", err);
+      return res.status(500).json({ ok: false, error: "Failed to update message status." });
     }
-    const deliveryMethod =
-      typeof req.body?.deliveryMethod === "string" &&
-      req.body.deliveryMethod.trim()
-        ? req.body.deliveryMethod.trim().slice(0, 80)
-        : "EmailJS";
-    const success = await markMessageDelivered(id, deliveryMethod);
-    return res.json({ ok: success });
   });
 
   // Delete a message by ID
   app.delete("/api/contact/messages/:id", async (req: Request, res: Response) => {
-    const id = req.params.id;
-    if (!id || typeof id !== "string") {
-      return res.status(400).json({ ok: false, error: "Missing message id." });
+    try {
+      const id = req.params.id;
+      if (!id || typeof id !== "string") {
+        return res.status(400).json({ ok: false, error: "Missing message id." });
+      }
+      const success = await deleteStoredMessage(id);
+      return res.json({ ok: success });
+    } catch (err) {
+      console.error("[API Error] Delete message failed:", err);
+      return res.status(500).json({ ok: false, error: "Failed to delete message." });
     }
-    const success = await deleteStoredMessage(id);
-    return res.json({ ok: success });
+  });
+
+  // Global API error handler middleware
+  app.use((err: any, _req: Request, res: Response, _next: Function) => {
+    console.error("[Express Global Error]:", err);
+    if (!res.headersSent) {
+      res.status(500).json({
+        ok: false,
+        error: err instanceof Error ? err.message : "Internal server error",
+      });
+    }
   });
 
   if (process.env.NODE_ENV === "production") {
