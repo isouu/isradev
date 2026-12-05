@@ -109,7 +109,7 @@ export default function AdminDashboard({
   const [statusFilter, setStatusFilter] = useState("all");
   const [activeView, setActiveView] = useState("projects");
 
-  const [editorOpen, setEditorOpen] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [formState, setFormState] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState("");
@@ -493,16 +493,30 @@ export default function AdminDashboard({
 
             <label className="flex flex-col gap-2 text-xs font-medium text-[color:var(--text-soft-silver)]">
               Password
-              <input
-                type="password"
-                name="password"
-                autoComplete="current-password"
-                maxLength={1024}
-                required
-                value={loginPassword}
-                onChange={(event) => setLoginPassword(event.target.value)}
-                className="min-h-[48px] w-full rounded-[var(--radius-button)] border border-[color:var(--border-glass)]/60 bg-[rgba(20,5,34,0.55)] px-4 text-sm text-[color:var(--text-pure-white)] outline-none transition-colors focus:border-[color:var(--glow-soft-violet)]"
-              />
+              <span className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  name="password"
+                  autoComplete="current-password"
+                  maxLength={1024}
+                  required
+                  value={loginPassword}
+                  onChange={(event) => setLoginPassword(event.target.value)}
+                  className="min-h-[48px] w-full rounded-[var(--radius-button)] border border-[color:var(--border-glass)]/60 bg-[rgba(20,5,34,0.55)] px-4 pr-11 text-sm text-[color:var(--text-pure-white)] outline-none transition-colors focus:border-[color:var(--glow-soft-violet)]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[color:var(--text-muted-silver)] transition-colors hover:text-[color:var(--text-pure-white)]"
+                >
+                  {showPassword ? (
+                    <FiEyeOff className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <FiEye className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              </span>
             </label>
 
             {(loginError || authError) && (
