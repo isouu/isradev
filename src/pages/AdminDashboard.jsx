@@ -185,10 +185,38 @@ export default function AdminDashboard({
   async function handleSignOut() {
     try {
       await signOut();
+      setProjectsState({ loaded: false, rows: [] });
+      setActionError("");
+      setLoginError("");
+      setLoginPassword("");
+      setSearchQuery("");
+      setStatusFilter("all");
+      setActiveView("projects");
+      setEditorOpen(false);
+      setEditingId(null);
+      setFormState(EMPTY_FORM);
+      setFormError("");
+      setConfirmDeleteId(null);
+      setOriginalImagePaths([]);
+      if (typeof window !== "undefined" && window.location.pathname !== "/admin") {
+        window.history.replaceState({}, "", "/admin");
+      }
     } catch (error) {
       setActionError(
         error instanceof Error ? error.message : "Could not sign out."
       );
+    }
+  }
+
+  async function handleBackToPortfolio() {
+    try {
+      if (user) {
+        await handleSignOut();
+      }
+    } catch (error) {
+      console.warn("Could not sign out when returning to portfolio:", error);
+    } finally {
+      onNavigateHome();
     }
   }
 
@@ -497,7 +525,7 @@ export default function AdminDashboard({
             </button>
             <button
               type="button"
-              onClick={onNavigateHome}
+              onClick={() => void handleBackToPortfolio()}
               className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/50 px-5 py-2.5 text-sm text-[color:var(--text-soft-silver)] transition-colors hover:text-[color:var(--text-pure-white)]"
             >
               <FiArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -603,7 +631,7 @@ export default function AdminDashboard({
           <div className="mt-3 flex flex-col gap-3">
             <button
               type="button"
-              onClick={onNavigateHome}
+              onClick={() => void handleBackToPortfolio()}
               className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/50 px-5 py-2.5 text-sm text-[color:var(--text-soft-silver)] transition-colors hover:text-[color:var(--text-pure-white)] whitespace-nowrap shrink-0"
             >
               <FiArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -638,7 +666,7 @@ export default function AdminDashboard({
             </button>
             <button
               type="button"
-              onClick={onNavigateHome}
+              onClick={() => void handleBackToPortfolio()}
               className="inline-flex min-h-[44px] w-full items-center justify-center rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/50 px-5 py-2.5 text-sm text-[color:var(--text-soft-silver)] hover:text-[color:var(--text-pure-white)]"
             >
               Back to Portfolio
@@ -678,7 +706,7 @@ export default function AdminDashboard({
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
-              onClick={onNavigateHome}
+              onClick={() => void handleBackToPortfolio()}
               className="inline-flex min-h-[40px] items-center gap-2 text-sm text-[color:var(--text-soft-silver)] transition-colors hover:text-[color:var(--text-pure-white)] whitespace-nowrap shrink-0"
             >
               <FiArrowLeft className="h-4 w-4" aria-hidden="true" />

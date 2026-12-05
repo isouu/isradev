@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AuthContext } from "./AuthContext.js";
 import { supabase, supabaseConfigError } from "../lib/supabaseClient";
+import { clearAuthTokens } from "../lib/authStorage.js";
 
 const SESSION_EXPIRED_MESSAGE =
   "Your session has expired. Please sign in again.";
@@ -24,9 +25,11 @@ function isSessionExpiredError(error) {
 async function getVerifiedAdminUser(client) {
   const { data, error } = await client.auth.getUser();
   if (error) {
+    clearAuthTokens();
     throw error;
   }
   if (!data.user) {
+    clearAuthTokens();
     throw new Error("Supabase did not return a verified user.");
   }
   const { data: isAdmin, error: authorizationError } =
@@ -35,6 +38,7 @@ async function getVerifiedAdminUser(client) {
     throw authorizationError;
   }
   if (isAdmin !== true) {
+    clearAuthTokens();
     const { error: signOutError } = await client.auth.signOut();
     if (signOutError) {
       throw new Error(
@@ -188,23 +192,20 @@ export function AuthProvider({ children }) {
   }
 
   async function signOut() {
-    if (!supabase) {
-      const error = new Error(supabaseConfigError);
-      setAuthError(error.message);
-      throw error;
-    }
-
     setLoading(true);
     try {
-      const { error } = await supabase.auth.signOut();
-      if (error) {
-        throw error;
+      if (supabase) {
+        await supabase.auth.signOut().catch((err) => {
+          console.warn("Supabase signOut error:", err);
+        });
       }
-
+      clearAuthTokens();
       setUser(null);
       setAuthError("");
       setSessionExpired(false);
     } catch (error) {
+      clearAuthTokens();
+      setUser(null);
       setAuthError(getErrorMessage(error));
       throw error;
     } finally {

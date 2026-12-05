@@ -12,11 +12,19 @@ import Contact from "./sections/Contact";
 import AdminDashboard from "./pages/AdminDashboard";
 import NotFound from "./pages/NotFound";
 import ScrollToTop from "./components/ScrollToTop";
+import { useAuth } from "./context/useAuth.js";
 
 const CURRENT_YEAR = new Date().getFullYear();
 
+const isAdminRoute = (path) =>
+  path === "/admin" ||
+  path.startsWith("/admin/") ||
+  path === "/login" ||
+  path === "/admin-login";
+
 function PortfolioApp() {
   const { t } = usePreferences();
+  const { user, signOut } = useAuth();
   const portfolioRef = useRef(null);
   const [pathname, setPathname] = useState(() =>
     typeof window !== "undefined" ? window.location.pathname : "/"
@@ -24,11 +32,15 @@ function PortfolioApp() {
 
   useEffect(() => {
     function handlePopState() {
-      setPathname(window.location.pathname);
+      const nextPath = window.location.pathname;
+      if (!isAdminRoute(nextPath) && user) {
+        void signOut();
+      }
+      setPathname(nextPath);
     }
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, []);
+  }, [user, signOut]);
 
   useLayoutEffect(() => {
     const root = portfolioRef.current;
@@ -132,6 +144,9 @@ function PortfolioApp() {
   }, [pathname]);
 
   function navigateTo(nextPath, scrollTargetId = "") {
+    if (!isAdminRoute(nextPath) && user) {
+      void signOut();
+    }
     if (window.location.pathname !== nextPath) {
       window.history.pushState({}, "", nextPath);
       setPathname(nextPath);
