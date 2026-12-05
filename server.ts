@@ -608,6 +608,17 @@ async function startServer() {
     }
   );
 
+  app.all("/api/contact", (req: Request, res: Response) => {
+    res.setHeader("Allow", "POST, OPTIONS");
+    if (req.method === "OPTIONS") {
+      return res.status(200).json({ ok: true });
+    }
+    return res.status(405).json({
+      ok: false,
+      error: "Method not allowed. Use POST.",
+    });
+  });
+
   // Get stored messages for admin
   app.get("/api/contact/messages", async (_req: Request, res: Response) => {
     try {

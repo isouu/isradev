@@ -139,12 +139,21 @@ export function validateContactPayload(body: ContactPayload) {
 }
 
 export function getPublicEmailJsConfig() {
-  const serviceId =
-    process.env.EMAILJS_SERVICE_ID || process.env.VITE_EMAILJS_SERVICE_ID;
-  const templateId =
-    process.env.EMAILJS_TEMPLATE_ID || process.env.VITE_EMAILJS_TEMPLATE_ID;
-  const publicKey =
-    process.env.EMAILJS_PUBLIC_KEY || process.env.VITE_EMAILJS_PUBLIC_KEY;
+  const serviceId = (
+    process.env.EMAILJS_SERVICE_ID ||
+    process.env.VITE_EMAILJS_SERVICE_ID ||
+    ""
+  ).trim();
+  const templateId = (
+    process.env.EMAILJS_TEMPLATE_ID ||
+    process.env.VITE_EMAILJS_TEMPLATE_ID ||
+    ""
+  ).trim();
+  const publicKey = (
+    process.env.EMAILJS_PUBLIC_KEY ||
+    process.env.VITE_EMAILJS_PUBLIC_KEY ||
+    ""
+  ).trim();
 
   if (!serviceId || !templateId || !publicKey) {
     return null;
@@ -194,14 +203,26 @@ export async function sendViaEmailJs(params: {
   subject: string;
   message: string;
 }) {
-  const serviceId =
-    process.env.EMAILJS_SERVICE_ID || process.env.VITE_EMAILJS_SERVICE_ID;
-  const templateId =
-    process.env.EMAILJS_TEMPLATE_ID || process.env.VITE_EMAILJS_TEMPLATE_ID;
-  const publicKey =
-    process.env.EMAILJS_PUBLIC_KEY || process.env.VITE_EMAILJS_PUBLIC_KEY;
-  const privateKey =
-    process.env.EMAILJS_PRIVATE_KEY || process.env.VITE_EMAILJS_PRIVATE_KEY;
+  const serviceId = (
+    process.env.EMAILJS_SERVICE_ID ||
+    process.env.VITE_EMAILJS_SERVICE_ID ||
+    ""
+  ).trim();
+  const templateId = (
+    process.env.EMAILJS_TEMPLATE_ID ||
+    process.env.VITE_EMAILJS_TEMPLATE_ID ||
+    ""
+  ).trim();
+  const publicKey = (
+    process.env.EMAILJS_PUBLIC_KEY ||
+    process.env.VITE_EMAILJS_PUBLIC_KEY ||
+    ""
+  ).trim();
+  const privateKey = (
+    process.env.EMAILJS_PRIVATE_KEY ||
+    process.env.VITE_EMAILJS_PRIVATE_KEY ||
+    ""
+  ).trim();
 
   if (!serviceId || !templateId || !publicKey) {
     return false;
@@ -235,13 +256,13 @@ export async function sendViaResend(params: {
   subject: string;
   message: string;
 }) {
-  const apiKey = process.env.RESEND_API_KEY;
+  const apiKey = (process.env.RESEND_API_KEY || "").trim();
   if (!apiKey) {
     return false;
   }
 
   const fromAddress =
-    process.env.RESEND_FROM_EMAIL ||
+    (process.env.RESEND_FROM_EMAIL || "").trim() ||
     "IsraDev Portfolio <onboarding@resend.dev>";
 
   const response = await fetch("https://api.resend.com/emails", {
@@ -279,14 +300,14 @@ export async function sendViaSmtp(params: {
   subject: string;
   message: string;
 }) {
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
+  const user = (process.env.SMTP_USER || "").trim();
+  const pass = (process.env.SMTP_PASS || "").trim();
   if (!user || !pass) {
     return false;
   }
 
-  const host = process.env.SMTP_HOST || "smtp.gmail.com";
-  const port = Number(process.env.SMTP_PORT) || 465;
+  const host = (process.env.SMTP_HOST || "").trim() || "smtp.gmail.com";
+  const port = Number((process.env.SMTP_PORT || "").trim()) || 465;
 
   const transporter = nodemailer.createTransport({
     host,

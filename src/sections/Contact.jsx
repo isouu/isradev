@@ -91,7 +91,16 @@ export default function Contact() {
 
       const result = parsed.data;
       if (!response.ok || result.ok !== true) {
-        throw new Error(result.error || t.contact.defaultError);
+        const statusInfo = response.statusText
+          ? `HTTP ${response.status} ${response.statusText}`
+          : `HTTP ${response.status}`;
+        const serverError =
+          typeof result.error === "string" && result.error.trim()
+            ? result.error.trim()
+            : import.meta.env.DEV
+              ? `${t.contact.defaultError} (${statusInfo})`
+              : t.contact.defaultError;
+        throw new Error(serverError);
       }
 
       if (!result.delivered && result.emailJsConfig) {
