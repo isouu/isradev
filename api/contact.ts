@@ -114,7 +114,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       }
     }
 
-    const saved = await saveMessage(
+    const { saved, savedToSupabase } = await saveMessage(
       validation.data,
       delivered,
       deliveryMethod,
@@ -136,6 +136,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return sendJson(res, 200, {
       ok: true,
       delivered,
+      deliveryMethod,
+      savedToSupabase,
       id: saved.id,
       emailJsConfig: publicEmailJsConfig,
       message: delivered

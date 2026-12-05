@@ -52,12 +52,113 @@ function resolveWritableMessagesFile(): string {
 
 const messagesFile = resolveWritableMessagesFile();
 
+function getSupabaseRestConfig() {
+  const url = (
+    process.env.SUPABASE_URL ||
+    process.env.VITE_SUPABASE_URL ||
+    ""
+  )
+    .trim()
+    .replace(/\/+$/, "");
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  const anonKey = (
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    ""
+  ).trim();
+  return { url, serviceKey, anonKey };
+}
+
+async function saveMessageToSupabase(msg: StoredMessage): Promise<boolean> {
+  const { url, serviceKey, anonKey } = getSupabaseRestConfig();
+  const apiKey = serviceKey || anonKey;
+  if (!url || !apiKey) return false;
+
+  try {
+    const res = await fetch(`${url}/rest/v1/contact_messages`, {
+      method: "POST",
+      headers: {
+        apikey: apiKey,
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify({
+        id: msg.id,
+        name: msg.name,
+        email: msg.email,
+        subject: msg.subject,
+        message: msg.message,
+        delivered: msg.delivered,
+        delivery_method: msg.deliveryMethod || "none",
+        delivery_error: msg.deliveryError || null,
+        created_at: msg.createdAt,
+      }),
+    });
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => "");
+      console.warn(
+        `Supabase contact_messages insert failed (${res.status}):`,
+        errBody.slice(0, 200)
+      );
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn("Supabase contact_messages insert error:", err);
+    return false;
+  }
+}
+
+async function getMessagesFromSupabase(): Promise<StoredMessage[]> {
+  const { url, serviceKey } = getSupabaseRestConfig();
+  if (!url || !serviceKey) return [];
+
+  try {
+    const res = await fetch(
+      `${url}/rest/v1/contact_messages?select=id,name,email,subject,message,delivered,delivery_method,delivery_error,created_at&order=created_at.desc&limit=500`,
+      {
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+        },
+      }
+    );
+    if (!res.ok) return [];
+    const rows = (await res.json()) as Array<{
+      id: string;
+      name: string;
+      email: string;
+      subject: string;
+      message: string;
+      delivered: boolean;
+      delivery_method?: string;
+      delivery_error?: string | null;
+      created_at: string;
+    }>;
+    if (!Array.isArray(rows)) return [];
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      subject: row.subject,
+      message: row.message,
+      createdAt: row.created_at,
+      delivered: Boolean(row.delivered),
+      deliveryMethod: row.delivery_method || "none",
+      deliveryError: row.delivery_error || undefined,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 async function saveMessage(
   data: { name: string; email: string; subject: string; message: string },
   delivered: boolean,
   deliveryMethod?: string,
   deliveryError?: string
-): Promise<StoredMessage> {
+): Promise<{ saved: StoredMessage; savedToSupabase: boolean }> {
   const newMsg: StoredMessage = {
     id: crypto.randomUUID(),
     name: data.name,
@@ -94,23 +195,41 @@ async function saveMessage(
     console.error("Failed to persist contact message to disk:", err);
   }
 
-  return newMsg;
+  const savedToSupabase = await saveMessageToSupabase(newMsg);
+
+  return { saved: newMsg, savedToSupabase };
 }
 
 async function getStoredMessages(): Promise<StoredMessage[]> {
+  let localMessages: StoredMessage[] = [];
   try {
     if (fs.existsSync(messagesFile)) {
       const raw = await fsPromises.readFile(messagesFile, "utf-8");
       const list = JSON.parse(raw);
-      return Array.isArray(list) ? list : [];
+      if (Array.isArray(list)) localMessages = list;
     }
   } catch (err) {
     console.error("Failed to read stored messages:", err);
   }
-  return [];
+
+  const supabaseMessages = await getMessagesFromSupabase();
+  if (supabaseMessages.length === 0) {
+    return localMessages;
+  }
+
+  const byId = new Map<string, StoredMessage>();
+  for (const item of [...supabaseMessages, ...localMessages]) {
+    if (!byId.has(item.id)) {
+      byId.set(item.id, item);
+    }
+  }
+  return Array.from(byId.values()).sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
 }
 
 async function deleteStoredMessage(id: string): Promise<boolean> {
+  let deleted = false;
   try {
     if (fs.existsSync(messagesFile)) {
       const raw = await fsPromises.readFile(messagesFile, "utf-8");
@@ -118,19 +237,40 @@ async function deleteStoredMessage(id: string): Promise<boolean> {
       if (Array.isArray(list)) {
         list = list.filter((m) => m.id !== id);
         await fsPromises.writeFile(messagesFile, JSON.stringify(list, null, 2), "utf-8");
-        return true;
+        deleted = true;
       }
     }
   } catch (err) {
     console.error("Failed to delete stored message:", err);
   }
-  return false;
+
+  const { url, serviceKey } = getSupabaseRestConfig();
+  if (url && serviceKey) {
+    try {
+      const res = await fetch(
+        `${url}/rest/v1/contact_messages?id=eq.${encodeURIComponent(id)}`,
+        {
+          method: "DELETE",
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+          },
+        }
+      );
+      if (res.ok) deleted = true;
+    } catch {
+      // Ignore Supabase delete error
+    }
+  }
+
+  return deleted;
 }
 
 async function markMessageDelivered(
   id: string,
   deliveryMethod: string
 ): Promise<boolean> {
+  let updated = false;
   try {
     if (fs.existsSync(messagesFile)) {
       const raw = await fsPromises.readFile(messagesFile, "utf-8");
@@ -149,14 +289,41 @@ async function markMessageDelivered(
             JSON.stringify(list, null, 2),
             "utf-8"
           );
-          return true;
+          updated = true;
         }
       }
     }
   } catch (err) {
     console.error("Failed to update stored message status:", err);
   }
-  return false;
+
+  const { url, serviceKey } = getSupabaseRestConfig();
+  if (url && serviceKey) {
+    try {
+      const res = await fetch(
+        `${url}/rest/v1/contact_messages?id=eq.${encodeURIComponent(id)}`,
+        {
+          method: "PATCH",
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+            "Content-Type": "application/json",
+            Prefer: "return=minimal",
+          },
+          body: JSON.stringify({
+            delivered: true,
+            delivery_method: deliveryMethod,
+            delivery_error: null,
+          }),
+        }
+      );
+      if (res.ok) updated = true;
+    } catch {
+      // Ignore Supabase update error
+    }
+  }
+
+  return updated;
 }
 
 function getPublicEmailJsConfig() {
@@ -570,7 +737,7 @@ async function startServer() {
         }
 
         // Safely store every received message so none are lost
-        const saved = await saveMessage(
+        const { saved, savedToSupabase } = await saveMessage(
           validation.data,
           delivered,
           deliveryMethod,
@@ -592,6 +759,8 @@ async function startServer() {
         return res.json({
           ok: true,
           delivered,
+          deliveryMethod,
+          savedToSupabase,
           id: saved.id,
           emailJsConfig: publicEmailJsConfig,
           message: delivered

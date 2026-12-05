@@ -12,9 +12,55 @@ import {
 } from "react-icons/fi";
 
 import { parseApiJson } from "../../lib/httpJson";
+import {
+  deleteContactMessageFromSupabase,
+  listContactMessagesFromSupabase,
+} from "../../lib/messageRepository";
+import { supabase } from "../../lib/supabaseClient";
 
 const buttonClassName =
   "inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/55 px-3 py-1.5 text-xs font-medium text-[color:var(--text-soft-silver)] transition-colors hover:border-[color:var(--glow-soft-violet)] hover:text-[color:var(--text-pure-white)] whitespace-nowrap shrink-0";
+
+function mergeMessages(supabaseMessages, apiMessages) {
+  const byId = new Map();
+  for (const item of [...supabaseMessages, ...apiMessages]) {
+    if (!item || !item.id) continue;
+    const existing = byId.get(item.id);
+    if (!existing) {
+      byId.set(item.id, item);
+    } else if (!existing.delivered && item.delivered) {
+      byId.set(item.id, item);
+    }
+  }
+  return Array.from(byId.values()).sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+}
+
+async function fetchCombinedMessages() {
+  const [supabaseRes, apiRes] = await Promise.all([
+    listContactMessagesFromSupabase(),
+    fetch("/api/contact/messages")
+      .then(async (res) => {
+        const parsed = await parseApiJson(res, "Could not load messages.");
+        if (!parsed.ok || !res.ok || !parsed.data.ok) {
+          return { ok: false, messages: [], error: parsed.data?.error || parsed.error };
+        }
+        return { ok: true, messages: parsed.data.messages || [] };
+      })
+      .catch((err) => ({
+        ok: false,
+        messages: [],
+        error: err instanceof Error ? err.message : "Could not load messages.",
+      })),
+  ]);
+
+  if (!supabaseRes.supported && !apiRes.ok) {
+    throw new Error(apiRes.error || "Could not load messages.");
+  }
+
+  return mergeMessages(supabaseRes.messages || [], apiRes.messages || []);
+}
 
 export default function MessagesManager() {
   const [messages, setMessages] = useState([]);
@@ -27,15 +73,8 @@ export default function MessagesManager() {
     setIsLoading(true);
     setError("");
     try {
-      const res = await fetch("/api/contact/messages");
-      const parsed = await parseApiJson(res, "Could not load messages.");
-      if (!parsed.ok) {
-        throw new Error(parsed.error || "Could not load messages.");
-      }
-      if (!res.ok || !parsed.data.ok) {
-        throw new Error(parsed.data.error || "Could not load messages.");
-      }
-      setMessages(parsed.data.messages || []);
+      const combined = await fetchCombinedMessages();
+      setMessages(combined);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load messages."
@@ -49,14 +88,11 @@ export default function MessagesManager() {
     let active = true;
     async function initialFetch() {
       try {
-        const res = await fetch("/api/contact/messages");
-        const parsed = await parseApiJson(res, "Failed to load messages.");
-        if (!active) return;
-        if (!parsed.ok || !res.ok || !parsed.data.ok) {
-          setError(parsed.data?.error || parsed.error || "Failed to load messages.");
-          return;
+        const combined = await fetchCombinedMessages();
+        if (active) {
+          setMessages(combined);
+          setError("");
         }
-        setMessages(parsed.data.messages || []);
       } catch (err) {
         if (active) {
           setError(
@@ -71,23 +107,56 @@ export default function MessagesManager() {
     }
 
     void initialFetch();
+
+    if (!supabase) {
+      return () => {
+        active = false;
+      };
+    }
+
+    const channel = supabase
+      .channel("admin-contact-messages")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "contact_messages" },
+        () => {
+          void initialFetch();
+        }
+      )
+      .subscribe();
+
     return () => {
       active = false;
+      void supabase.removeChannel(channel);
     };
   }, []);
 
   async function handleDeleteMessage(id) {
     setIsDeleting(true);
+    setError("");
     try {
-      const res = await fetch(`/api/contact/messages/${encodeURIComponent(id)}`, {
-        method: "DELETE",
-      });
-      const parsed = await parseApiJson(res, "Failed to delete message.");
-      if (!parsed.ok || !res.ok || !parsed.data.ok) {
-        throw new Error(
-          parsed.data?.error || parsed.error || "Failed to delete message."
-        );
+      const [supabaseDeleted, apiResult] = await Promise.all([
+        deleteContactMessageFromSupabase(id),
+        fetch(`/api/contact/messages/${encodeURIComponent(id)}`, {
+          method: "DELETE",
+        })
+          .then(async (res) => {
+            const parsed = await parseApiJson(res, "Failed to delete message.");
+            return {
+              ok: parsed.ok && res.ok && Boolean(parsed.data?.ok),
+              error: parsed.data?.error || parsed.error,
+            };
+          })
+          .catch((err) => ({
+            ok: false,
+            error: err instanceof Error ? err.message : "Failed to delete message.",
+          })),
+      ]);
+
+      if (!supabaseDeleted && !apiResult.ok) {
+        throw new Error(apiResult.error || "Failed to delete message.");
       }
+
       setMessages((prev) => prev.filter((m) => m.id !== id));
       setConfirmDeleteId(null);
     } catch (err) {
