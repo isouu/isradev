@@ -97,6 +97,9 @@ function PortfolioApp() {
 
     const selector = "h1,h2,h3,h4,p,li,button,a,span";
     function isRevealTarget(element) {
+        if (element.closest("footer, header, nav")) {
+          return false;
+        }
         const isHeading = /^H[1-4]$/.test(element.tagName);
         const directSpans = Array.from(element.children).filter(
           (child) => child.tagName === "SPAN"
@@ -323,14 +326,14 @@ function PortfolioApp() {
         <About />
         <Contact />
       </main>
-      <footer className="border-t border-[color:var(--border-subtle-silver)]/25 px-5 py-8 text-center text-xs text-[color:var(--text-muted-silver)]">
+      <footer className="relative z-10 border-t border-[color:var(--border-subtle-silver)]/35 bg-[var(--bg-black-plum)] px-5 py-8 text-center text-xs text-[color:var(--text-soft-silver)]">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 sm:flex-row">
           <p>
             © {CURRENT_YEAR} IsraDev. {t.footer.rights}
           </p>
           <a
             href="#home"
-            className="text-[color:var(--text-soft-silver)] transition-colors hover:text-[color:var(--text-pure-white)]"
+            className="text-[color:var(--text-silver-white)] transition-colors hover:text-[color:var(--glow-soft-violet)]"
           >
             {t.footer.backToTop}
           </a>

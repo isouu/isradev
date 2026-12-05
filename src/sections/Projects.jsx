@@ -51,11 +51,11 @@ function ProjectCard({ project, onSelectProject }) {
     : "#projects";
 
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-[20px] border border-[#9671B8]/40 bg-[#140522]/85 dark:bg-gradient-to-br dark:from-[#290747]/50 dark:via-[#140522]/92 dark:to-[#08020F]/98 backdrop-blur-xl shadow-[0_12px_32px_-12px_rgba(41,7,71,0.25)] dark:shadow-[0_14px_36px_-12px_rgba(80,36,119,0.45)] transition-all duration-300 ease-out hover:-translate-y-1 hover:border-[#9671B8]/85 hover:shadow-[0_18px_40px_-10px_rgba(109,63,160,0.3)] dark:hover:shadow-[0_0_34px_rgba(150,113,184,0.32)]">
-      {/* Top subtle luminous rim */}
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-[20px] border border-[#9671B8]/40 dark:border-[#9671B8]/40 bg-white/95 dark:bg-gradient-to-br dark:from-[#290747]/50 dark:via-[#140522]/92 dark:to-[#08020F]/98 backdrop-blur-xl shadow-[0_12px_32px_-12px_rgba(41,7,71,0.18)] dark:shadow-[0_14px_36px_-12px_rgba(80,36,119,0.45)] transition-all duration-300 ease-out hover:-translate-y-1 hover:border-[#9671B8]/85 hover:shadow-[0_18px_40px_-10px_rgba(109,63,160,0.3)] dark:hover:shadow-[0_0_34px_rgba(150,113,184,0.32)]">
+      {/* Top subtle luminous rim with subtle blue touch */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-8 top-0 h-[1px] bg-gradient-to-r from-transparent via-[#9671B8]/75 to-transparent opacity-65"
+        className="pointer-events-none absolute inset-x-8 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-sky-400/70 to-transparent opacity-70"
       />
 
       {hasImage ? (

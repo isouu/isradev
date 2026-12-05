@@ -132,7 +132,7 @@ function SkillCard({ group, labels }) {
               type="button"
               aria-expanded={expandedCard}
               onClick={() => setExpandedCard((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[color:var(--glow-pale-lavender)] transition-colors duration-200 hover:text-[color:var(--text-pure-white)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)]"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5e2d91] dark:text-[color:var(--glow-pale-lavender)] transition-colors duration-200 hover:text-black dark:hover:text-[color:var(--text-pure-white)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)]"
             >
               <span>{expandedCard ? labels.showLess : labels.viewMore}</span>
               <FiChevronDown
@@ -357,12 +357,12 @@ export default function Skills() {
                   aria-expanded={showAll}
                   aria-controls="skills-grid"
                   onClick={() => setShowAll((prev) => !prev)}
-                  className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[var(--radius-button)] border border-[color:var(--border-glass)]/60 bg-[var(--surface-nav-btn)] px-5 py-2.5 text-sm font-medium text-[color:var(--text-silver-white)] backdrop-blur-md transition-all duration-200 hover:border-[color:var(--glow-soft-violet)] hover:bg-[var(--surface-nav-btn-hover)] hover:text-[color:var(--text-pure-white)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)]"
+                  className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[var(--radius-button)] border border-[color:var(--border-glass)]/60 bg-[var(--surface-nav-btn)] px-5 py-2.5 text-sm font-medium text-white backdrop-blur-md transition-all duration-200 hover:border-[color:var(--glow-soft-violet)] hover:bg-[var(--surface-nav-btn-hover)] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)]"
                 >
-                  <span>{showAll ? t.skills.showLess : t.skills.viewMore}</span>
+                  <span className="text-white">{showAll ? t.skills.showLess : t.skills.viewMore}</span>
                   <FiChevronDown
                     aria-hidden="true"
-                    className={`h-4 w-4 transition-transform duration-200 ${
+                    className={`h-4 w-4 text-white transition-transform duration-200 ${
                       showAll ? "rotate-180" : ""
                     }`}
                   />
