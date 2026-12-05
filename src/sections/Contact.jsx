@@ -1,9 +1,19 @@
 import { useState } from "react";
-import { FiSend, FiCheckCircle, FiAlertCircle } from "react-icons/fi";
-import { FaGithub, FaLinkedin } from "react-icons/fa6";
+import {
+  FiSend,
+  FiCheckCircle,
+  FiAlertCircle,
+  FiClock,
+} from "react-icons/fi";
+import { FaGithub, FaLinkedin, FaWhatsapp } from "react-icons/fa6";
+import { usePreferences } from "../context/usePreferences";
 import contactWavesImg from "../assets/images/contact_purple_waves_1796223413804.jpg";
 
 const RECIPIENT_EMAIL = "lamoudiisra@gmail.com";
+const WHATSAPP_NUMBER = "213782296065";
+const WHATSAPP_HREF = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
+  "Hi Isra, I visited your portfolio and would like to get in touch."
+)}`;
 
 const initialForm = {
   name: "",
@@ -14,6 +24,12 @@ const initialForm = {
 };
 
 const contactLinks = [
+  {
+    label: "WhatsApp",
+    href: WHATSAPP_HREF,
+    icon: FaWhatsapp,
+    external: true,
+  },
   {
     label: "GitHub",
     href: "https://github.com/isouu",
@@ -29,6 +45,7 @@ const contactLinks = [
 ];
 
 export default function Contact() {
+  const { t } = usePreferences();
   const [formData, setFormData] = useState(initialForm);
   const [isSending, setIsSending] = useState(false);
   const [status, setStatus] = useState("idle"); // "idle" | "sent"
@@ -67,7 +84,59 @@ export default function Contact() {
       });
       const result = await response.json();
       if (!response.ok) {
-        throw new Error(result.error || "Could not send your message.");
+        throw new Error(result.error || t.contact.defaultError);
+      }
+
+      if (!result.delivered && result.emailJsConfig) {
+        const { serviceId, templateId, publicKey, toEmail } =
+          result.emailJsConfig;
+        const emailJsRes = await fetch(
+          "https://api.emailjs.com/api/v1.0/email/send",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              service_id: serviceId,
+              template_id: templateId,
+              user_id: publicKey,
+              template_params: {
+                name: trimmedName,
+                from_name: trimmedName,
+                email: trimmedEmail,
+                from_email: trimmedEmail,
+                reply_to: trimmedEmail,
+                subject: trimmedSubject,
+                title: trimmedSubject,
+                message: trimmedMessage,
+                to_email: toEmail,
+              },
+            }),
+          }
+        );
+
+        if (emailJsRes.ok) {
+          if (result.id) {
+            void fetch(
+              `/api/contact/messages/${encodeURIComponent(result.id)}`,
+              {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  delivered: true,
+                  deliveryMethod: "EmailJS",
+                }),
+              }
+            ).catch(() => {});
+          }
+        } else {
+          const emailJsError = await emailJsRes.text().catch(() => "");
+          console.warn(
+            "EmailJS browser delivery failed:",
+            emailJsRes.status,
+            emailJsError
+          );
+          throw new Error(emailJsError || t.contact.defaultError);
+        }
       }
 
       setSubmittedName(trimmedName || "there");
@@ -75,9 +144,7 @@ export default function Contact() {
     } catch (error) {
       console.error("Contact form submission failed:", error);
       setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : "Could not send right now. Please try again later."
+        error instanceof Error ? error.message : t.contact.defaultError
       );
     } finally {
       setIsSending(false);
@@ -102,14 +169,11 @@ export default function Contact() {
       aria-labelledby="contact-heading"
       className="relative isolate overflow-hidden px-5 py-24 md:py-32 bg-[var(--bg-black-plum)]"
     >
-      {/* Fallback deep purple atmospheric gradients */}
+      {/* Atmospheric gradients */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-20"
-        style={{
-          background:
-            "radial-gradient(ellipse 80% 60% at 20% 25%, rgba(34, 5, 60, 0.85), transparent 65%), radial-gradient(ellipse 75% 65% at 85% 75%, rgba(31, 11, 77, 0.8), transparent 65%), linear-gradient(180deg, #08020f 0%, #140522 50%, #08020f 100%)",
-        }}
+        style={{ background: "var(--contact-fallback-bg)" }}
       />
 
       {/* Abstract flowing 3D purple shapes backdrop */}
@@ -118,20 +182,17 @@ export default function Contact() {
           src={contactWavesImg}
           alt=""
           referrerPolicy="no-referrer"
-          className="h-full w-full object-cover object-center opacity-70 scale-105"
+          className="h-full w-full object-cover object-center opacity-25 dark:opacity-70 scale-105"
         />
         <div
           className="absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(circle at 50% 45%, rgba(20, 5, 34, 0.32) 0%, rgba(8, 2, 15, 0.86) 78%)",
-          }}
+          style={{ background: "var(--contact-backdrop-scrim)" }}
         />
       </div>
 
       {/* Main glassmorphic container */}
       <div className="mx-auto max-w-3xl">
-        <div className="relative overflow-hidden rounded-[24px] border border-[color:var(--border-glass)]/55 bg-[rgba(20,5,34,0.56)] p-6 sm:p-10 md:p-12 backdrop-blur-[24px] shadow-[0_24px_70px_-15px_rgba(0,0,0,0.78),0_0_45px_rgba(150,113,184,0.16)]">
+        <div className="relative overflow-hidden rounded-[24px] border border-[color:var(--border-glass)]/55 bg-[var(--surface-card-strong)] p-6 sm:p-10 md:p-12 backdrop-blur-[24px] shadow-[var(--shadow-card)]">
           {/* Subtle top specular glass rim */}
           <div
             aria-hidden="true"
@@ -149,49 +210,65 @@ export default function Contact() {
           />
 
           {/* Header */}
-          <div className="relative flex flex-col gap-3 text-center sm:text-left">
+          <div className="relative flex flex-col gap-3 text-center sm:text-start">
             <p className="text-xs font-semibold tracking-[0.24em] text-[color:var(--glow-pale-lavender)]">
-              LET&apos;S CONNECT
+              {t.contact.eyebrow}
             </p>
             <h2
               id="contact-heading"
               className="text-3xl sm:text-4xl font-semibold tracking-tight bg-[image:var(--gradient-text)] bg-clip-text text-transparent [text-wrap:balance]"
             >
-              Get In Touch
+              {t.contact.title}
             </h2>
             <p className="max-w-xl text-[15px] sm:text-base leading-relaxed text-[color:var(--text-soft-silver)]">
-              Have a project in mind or just want to say hello? I&apos;d love to
-              hear from you.
+              {t.contact.subtitle}
             </p>
-            <p className="text-sm text-[color:var(--text-muted-silver)]">
-              Open to opportunities and collaborations.
+            <p className="inline-flex items-center justify-center sm:justify-start gap-2 text-sm text-[color:var(--glow-pale-lavender)]">
+              <FiClock className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{t.contact.responseTime}</span>
             </p>
           </div>
 
           {/* Contact Form or Sent Confirmation */}
           {status === "sent" ? (
-            <div className="relative mt-8 rounded-[18px] border border-[color:var(--border-glass)]/50 bg-[rgba(8,2,15,0.48)] p-6 sm:p-8 text-center">
-              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-[color:var(--glow-soft-violet)]/40 bg-[var(--purple-deep-violet)]/60 text-[color:var(--glow-pale-lavender)]">
+            <div
+              role="status"
+              aria-live="polite"
+              className="relative mx-auto mt-8 flex max-w-lg flex-col items-center justify-center rounded-[18px] border border-emerald-500/40 dark:border-emerald-400/40 bg-emerald-500/10 dark:bg-emerald-950/25 p-8 sm:p-10 text-center shadow-[0_0_30px_rgba(16,185,129,0.12)]"
+            >
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-emerald-500/45 dark:border-emerald-400/45 bg-emerald-500/15 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300">
                 <FiCheckCircle className="h-6 w-6" aria-hidden="true" />
               </div>
-              <h3 className="text-xl font-medium text-[color:var(--text-silver-white)]">
-                Message sent, {submittedName}
+              <h3 className="text-xl font-semibold text-[color:var(--text-pure-white)]">
+                {t.contact.successTitle}
               </h3>
               <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[color:var(--text-soft-silver)]">
-                Your message has been sent to{" "}
-                <span className="text-[color:var(--text-pure-white)]">
-                  isra.dev
+                {t.contact.successBodyPrefix}{" "}
+                <span className="font-medium text-[color:var(--text-pure-white)]">
+                  {submittedName}
                 </span>
-                . I&apos;ll get back to you soon.
+                . {t.contact.successBodySuffix}
               </p>
-              <div className="mt-6 flex justify-center">
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
                   onClick={handleReset}
                   className="inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/70 bg-transparent px-5 py-2.5 text-sm font-medium text-[color:var(--text-soft-silver)] transition-colors duration-200 hover:border-[color:var(--glow-soft-violet)] hover:text-[color:var(--text-pure-white)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)] whitespace-nowrap shrink-0"
                 >
-                  Send Another Message
+                  {t.contact.sendAnother}
                 </button>
+                <a
+                  href={WHATSAPP_HREF}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-button)] border border-emerald-500/40 dark:border-emerald-400/40 bg-emerald-500/15 dark:bg-emerald-950/45 px-5 py-2.5 text-sm font-medium text-emerald-700 dark:text-emerald-200 transition-colors duration-200 hover:border-emerald-500/75 whitespace-nowrap shrink-0"
+                >
+                  <FaWhatsapp
+                    className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
+                    aria-hidden="true"
+                  />
+                  {t.contact.whatsappAction}
+                </a>
               </div>
             </div>
           ) : (
@@ -202,7 +279,7 @@ export default function Contact() {
                     htmlFor="contact-name"
                     className="text-sm font-medium text-[color:var(--text-silver-white)]"
                   >
-                    Your Name
+                    {t.contact.nameLabel}
                   </label>
                   <input
                     id="contact-name"
@@ -213,8 +290,8 @@ export default function Contact() {
                     autoComplete="name"
                     value={formData.name}
                     onChange={handleChange}
-                    placeholder="Your name"
-                    className="min-h-[46px] w-full rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/65 bg-[rgba(8,2,15,0.42)] px-4 py-3 text-[15px] text-[color:var(--text-silver-white)] placeholder:text-[color:var(--text-muted-silver)]/70 transition-all duration-200 hover:border-[color:var(--glow-smoky-lavender)] focus:border-[color:var(--glow-soft-violet)] focus:bg-[rgba(14,5,26,0.68)] focus:outline-none focus:ring-2 focus:ring-[color:var(--glow-soft-violet)]/25"
+                    placeholder={t.contact.namePlaceholder}
+                    className="min-h-[46px] w-full rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/65 bg-[var(--surface-input)] px-4 py-3 text-[15px] text-[color:var(--text-silver-white)] placeholder:text-[color:var(--text-muted-silver)]/70 transition-all duration-200 hover:border-[color:var(--glow-smoky-lavender)] focus:border-[color:var(--glow-soft-violet)] focus:bg-[var(--surface-input-focus)] focus:outline-none focus:ring-2 focus:ring-[color:var(--glow-soft-violet)]/25"
                   />
                 </div>
 
@@ -223,7 +300,7 @@ export default function Contact() {
                     htmlFor="contact-email"
                     className="text-sm font-medium text-[color:var(--text-silver-white)]"
                   >
-                    Email Address
+                    {t.contact.emailLabel}
                   </label>
                   <input
                     id="contact-email"
@@ -234,8 +311,8 @@ export default function Contact() {
                     autoComplete="email"
                     value={formData.email}
                     onChange={handleChange}
-                    placeholder="you@example.com"
-                    className="min-h-[46px] w-full rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/65 bg-[rgba(8,2,15,0.42)] px-4 py-3 text-[15px] text-[color:var(--text-silver-white)] placeholder:text-[color:var(--text-muted-silver)]/70 transition-all duration-200 hover:border-[color:var(--glow-smoky-lavender)] focus:border-[color:var(--glow-soft-violet)] focus:bg-[rgba(14,5,26,0.68)] focus:outline-none focus:ring-2 focus:ring-[color:var(--glow-soft-violet)]/25"
+                    placeholder={t.contact.emailPlaceholder}
+                    className="min-h-[46px] w-full rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/65 bg-[var(--surface-input)] px-4 py-3 text-[15px] text-[color:var(--text-silver-white)] placeholder:text-[color:var(--text-muted-silver)]/70 transition-all duration-200 hover:border-[color:var(--glow-smoky-lavender)] focus:border-[color:var(--glow-soft-violet)] focus:bg-[var(--surface-input-focus)] focus:outline-none focus:ring-2 focus:ring-[color:var(--glow-soft-violet)]/25"
                   />
                 </div>
               </div>
@@ -245,7 +322,7 @@ export default function Contact() {
                   htmlFor="contact-subject"
                   className="text-sm font-medium text-[color:var(--text-silver-white)]"
                 >
-                  Subject
+                  {t.contact.subjectLabel}
                 </label>
                 <input
                   id="contact-subject"
@@ -255,8 +332,8 @@ export default function Contact() {
                   maxLength={200}
                   value={formData.subject}
                   onChange={handleChange}
-                  placeholder="Enter your subject"
-                  className="min-h-[46px] w-full rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/65 bg-[rgba(8,2,15,0.42)] px-4 py-3 text-[15px] text-[color:var(--text-silver-white)] placeholder:text-[color:var(--text-muted-silver)]/70 transition-all duration-200 hover:border-[color:var(--glow-smoky-lavender)] focus:border-[color:var(--glow-soft-violet)] focus:bg-[rgba(14,5,26,0.68)] focus:outline-none focus:ring-2 focus:ring-[color:var(--glow-soft-violet)]/25"
+                  placeholder={t.contact.subjectPlaceholder}
+                  className="min-h-[46px] w-full rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/65 bg-[var(--surface-input)] px-4 py-3 text-[15px] text-[color:var(--text-silver-white)] placeholder:text-[color:var(--text-muted-silver)]/70 transition-all duration-200 hover:border-[color:var(--glow-smoky-lavender)] focus:border-[color:var(--glow-soft-violet)] focus:bg-[var(--surface-input-focus)] focus:outline-none focus:ring-2 focus:ring-[color:var(--glow-soft-violet)]/25"
                 />
               </div>
 
@@ -265,7 +342,7 @@ export default function Contact() {
                   htmlFor="contact-message"
                   className="text-sm font-medium text-[color:var(--text-silver-white)]"
                 >
-                  Message
+                  {t.contact.messageLabel}
                 </label>
                 <textarea
                   id="contact-message"
@@ -275,8 +352,8 @@ export default function Contact() {
                   maxLength={5000}
                   value={formData.message}
                   onChange={handleChange}
-                  placeholder="Write your message..."
-                  className="w-full resize-y min-h-[140px] rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/65 bg-[rgba(8,2,15,0.42)] px-4 py-3 text-[15px] leading-relaxed text-[color:var(--text-silver-white)] placeholder:text-[color:var(--text-muted-silver)]/70 transition-all duration-200 hover:border-[color:var(--glow-smoky-lavender)] focus:border-[color:var(--glow-soft-violet)] focus:bg-[rgba(14,5,26,0.68)] focus:outline-none focus:ring-2 focus:ring-[color:var(--glow-soft-violet)]/25"
+                  placeholder={t.contact.messagePlaceholder}
+                  className="w-full resize-y min-h-[140px] rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/65 bg-[var(--surface-input)] px-4 py-3 text-[15px] leading-relaxed text-[color:var(--text-silver-white)] placeholder:text-[color:var(--text-muted-silver)]/70 transition-all duration-200 hover:border-[color:var(--glow-smoky-lavender)] focus:border-[color:var(--glow-soft-violet)] focus:bg-[var(--surface-input-focus)] focus:outline-none focus:ring-2 focus:ring-[color:var(--glow-soft-violet)]/25"
                 />
               </div>
 
@@ -299,45 +376,55 @@ export default function Contact() {
               {errorMessage && (
                 <div
                   role="alert"
-                  className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-[var(--radius-button)] border border-rose-400/40 bg-rose-950/35 px-4 py-3 text-sm text-rose-200"
+                  className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-[var(--radius-button)] border border-rose-500/40 dark:border-rose-400/40 bg-rose-500/10 dark:bg-rose-950/35 px-4 py-3 text-sm text-rose-700 dark:text-rose-200"
                 >
                   <div className="flex items-center gap-2">
                     <FiAlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span>{errorMessage}</span>
                   </div>
-                  <a
-                    href={mailtoHref}
-                    className="underline underline-offset-4 text-[color:var(--text-pure-white)] whitespace-nowrap shrink-0"
-                  >
-                    Open Email App
-                  </a>
+                  <div className="flex items-center gap-4 shrink-0">
+                    <a
+                      href={WHATSAPP_HREF}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline underline-offset-4 text-emerald-700 dark:text-emerald-300 whitespace-nowrap"
+                    >
+                      WhatsApp
+                    </a>
+                    <a
+                      href={mailtoHref}
+                      className="underline underline-offset-4 text-[color:var(--text-pure-white)] whitespace-nowrap"
+                    >
+                      {t.contact.openEmailApp}
+                    </a>
+                  </div>
                 </div>
               )}
 
               <button
                 type="submit"
                 disabled={isSending}
-                className="mt-1 inline-flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-[var(--radius-button)] bg-[image:var(--gradient-primary)] px-6 py-3.5 text-base font-medium text-[color:var(--text-pure-white)] shadow-[0_10px_30px_-8px_rgba(150,113,184,0.45)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_36px_-6px_rgba(150,113,184,0.6)] active:translate-y-0 disabled:opacity-65 disabled:cursor-not-allowed disabled:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-pale-lavender)] whitespace-nowrap shrink-0"
+                className="mt-1 inline-flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-[var(--radius-button)] bg-[image:linear-gradient(135deg,#3b1369,#6934a2,#9671b8)] px-6 py-3.5 text-base font-medium text-[color:var(--text-on-accent)] shadow-[0_10px_32px_-6px_rgba(105,52,162,0.55)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_40px_-4px_rgba(105,52,162,0.75)] active:translate-y-0 disabled:opacity-65 disabled:cursor-not-allowed disabled:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-pale-lavender)] whitespace-nowrap shrink-0"
               >
-                <FiSend className="h-4 w-4" aria-hidden="true" />
-                {isSending ? "Sending..." : "Send Message"}
+                <FiSend className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
+                {isSending ? t.contact.sendingButton : t.contact.sendButton}
               </button>
             </form>
           )}
 
-          {/* Direct social & email links */}
-          <div className="relative mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-[color:var(--border-glass)]/30 pt-6">
-            <span className="text-xs text-[color:var(--text-muted-silver)]">
-              Direct channels
+          {/* Direct social & WhatsApp links */}
+          <div className="relative mt-8 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 border-t border-[color:var(--border-glass)]/30 pt-6">
+            <span className="text-xs text-[color:var(--text-muted-silver)] text-center sm:text-start">
+              {t.contact.directChannels}
             </span>
-            <div className="flex flex-wrap items-center justify-center gap-6">
+            <div className="flex flex-nowrap items-center justify-center gap-4 sm:gap-6">
               {contactLinks.map(({ label, href, icon: Icon, external }) => (
                 <a
                   key={label}
                   href={href}
                   target={external ? "_blank" : undefined}
                   rel={external ? "noopener noreferrer" : undefined}
-                  className="group inline-flex min-h-[40px] items-center gap-2 text-sm text-[color:var(--text-soft-silver)] transition-colors duration-200 hover:text-[color:var(--text-pure-white)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)] whitespace-nowrap shrink-0"
+                  className="group inline-flex min-h-[40px] items-center gap-1.5 sm:gap-2 text-xs sm:text-sm text-[color:var(--text-soft-silver)] transition-colors duration-200 hover:text-[color:var(--text-pure-white)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)] whitespace-nowrap shrink-0"
                 >
                   <Icon
                     className="h-4 w-4 text-[color:var(--glow-pale-lavender)] transition-transform duration-200 group-hover:-translate-y-0.5"

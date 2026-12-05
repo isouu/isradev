@@ -1,8 +1,9 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Audiowide&family=Cairo:wght@400;500;600;700&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap');
 @import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
-  /* ===== Backgrounds ===== */
+  /* ===== Backgrounds (Dark Default) ===== */
   --bg-black-plum: #08020f;
   --bg-deep-black-purple: #140522;
   --bg-dark-purple: #1C0830;
@@ -18,12 +19,15 @@
   --glow-soft-violet: #9671b8;
   --glow-pale-lavender: #bba3d0;
   --glow-soft-silver: #d7d6d9;
+  --glow-subtle-navy: #1E3A8A;
+  --accent-indigo: #6366F1;
 
   /* ===== Text ===== */
   --text-silver-white: #e6e3eb;
   --text-soft-silver: #c5c1cc;
   --text-muted-silver: #96919f;
   --text-pure-white: #ffffff;
+  --text-on-accent: #ffffff;
   --gradient-text: linear-gradient(135deg, #7e5eb8, #bba3d0, #e6e3eb);
 
   /* ===== Borders and glass ===== */
@@ -32,9 +36,30 @@
   --glass-dark: #1c0d2b;
   --glass-purple: rgba(41, 7, 71, 0.35);
 
+  /* ===== Semantic Surfaces ===== */
+  --surface-card: rgba(28, 13, 43, 0.42);
+  --surface-card-strong: rgba(20, 5, 34, 0.56);
+  --surface-control: rgba(20, 5, 34, 0.55);
+  --surface-pill: rgba(41, 7, 71, 0.24);
+  --surface-pill-hover: rgba(80, 36, 119, 0.34);
+  --surface-input: rgba(8, 2, 15, 0.42);
+  --surface-input-focus: rgba(14, 5, 26, 0.68);
+  --surface-media: rgba(8, 2, 15, 0.68);
+  --surface-media-bar: rgba(20, 5, 34, 0.72);
+  --surface-badge: rgba(20, 5, 34, 0.65);
+  --surface-nav-btn: rgba(41, 7, 71, 0.42);
+  --surface-nav-btn-hover: rgba(80, 36, 119, 0.48);
+  --surface-nav-btn-active: rgba(110, 55, 160, 0.55);
+  --surface-nav-link-active: rgba(150, 113, 184, 0.22);
+  --surface-nav-link-hover: rgba(255, 255, 255, 0.06);
+  --surface-skeleton-base: rgba(187, 163, 208, 0.12);
+  --surface-skeleton-accent: rgba(150, 113, 184, 0.18);
+  --contact-backdrop-scrim: radial-gradient(circle at 50% 45%, rgba(20, 5, 34, 0.32) 0%, rgba(8, 2, 15, 0.86) 78%);
+  --contact-fallback-bg: radial-gradient(ellipse 80% 60% at 20% 25%, rgba(15, 32, 67, 0.85), transparent 65%), radial-gradient(ellipse 75% 65% at 85% 75%, rgba(31, 11, 77, 0.8), transparent 65%), linear-gradient(180deg, #08020f 0%, #0d1224 50%, #08020f 100%);
+
   /* ===== Gradients ===== */
-  --gradient-primary: linear-gradient(135deg, #290747, #502477, #9671b8);
-  --gradient-dark-bg: linear-gradient(180deg, #08020f, #140522, #1c0830);
+  --gradient-primary: linear-gradient(135deg, #1b0730, #251d5c, #6366F1);
+  --gradient-dark-bg: linear-gradient(180deg, #08020f, #0d1326, #140522);
   --gradient-silver: linear-gradient(135deg, #96919f, #e6e3eb, #ffffff);
 
   /* ===== Effects ===== */
@@ -45,8 +70,9 @@
   --radius-button: 12px;
 
   /* ===== Fonts ===== */
-  --font-heading: 'Space Grotesk', system-ui, sans-serif;
-  --font-body: 'Inter', system-ui, sans-serif;
+  --font-heading: 'Space Grotesk', 'Cairo', system-ui, sans-serif;
+  --font-body: 'Inter', 'Cairo', system-ui, sans-serif;
+  --font-logo: 'Audiowide', sans-serif;
 
   /* ===== Font sizes (mobile first) ===== */
   --fs-hero: 40px;
@@ -66,6 +92,64 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+:root[data-theme="light"] {
+  --bg-black-plum: #faf7ff;
+  --bg-deep-black-purple: #f2ebfc;
+  --bg-dark-purple: #ffffff;
+  --bg-midnight-aubergine: #ebe1fa;
+
+  --purple-dark-royal: rgba(167, 139, 250, 0.24);
+  --purple-deep-violet: #5e2d91;
+  --purple-muted: #e5d8f7;
+
+  --glow-smoky-lavender: #7c58a6;
+  --glow-soft-violet: #6d3fa0;
+  --glow-pale-lavender: #5b2e8e;
+  --glow-soft-silver: #4b3d5c;
+
+  --text-silver-white: #231438;
+  --text-soft-silver: #4a3a61;
+  --text-muted-silver: #6d5d82;
+  --text-pure-white: #140624;
+  --text-on-accent: #ffffff;
+  --gradient-text: linear-gradient(135deg, #3b1369, #6934a2, #8c5cc2);
+
+  --border-glass: #b89fd4;
+  --border-subtle-silver: #cbbce0;
+  --glass-dark: #ffffff;
+  --glass-purple: rgba(255, 255, 255, 0.78);
+
+  --surface-card: rgba(255, 255, 255, 0.84);
+  --surface-card-strong: rgba(255, 255, 255, 0.9);
+  --surface-control: rgba(246, 240, 255, 0.88);
+  --surface-pill: rgba(109, 63, 160, 0.08);
+  --surface-pill-hover: rgba(109, 63, 160, 0.16);
+  --surface-input: rgba(255, 255, 255, 0.92);
+  --surface-input-focus: #ffffff;
+  --surface-media: rgba(243, 236, 252, 0.9);
+  --surface-media-bar: rgba(255, 255, 255, 0.92);
+  --surface-badge: rgba(255, 255, 255, 0.88);
+  --surface-nav-btn: #5e2d91;
+  --surface-nav-btn-hover: #4c2279;
+  --surface-nav-btn-active: #3f1a68;
+  --surface-nav-link-active: rgba(109, 63, 160, 0.14);
+  --surface-nav-link-hover: rgba(109, 63, 160, 0.08);
+  --surface-skeleton-base: rgba(109, 63, 160, 0.1);
+  --surface-skeleton-accent: rgba(109, 63, 160, 0.18);
+  --contact-backdrop-scrim: radial-gradient(circle at 50% 45%, rgba(250, 247, 255, 0.78) 0%, rgba(242, 235, 252, 0.93) 78%);
+  --contact-fallback-bg: radial-gradient(ellipse 80% 60% at 20% 25%, rgba(216, 198, 246, 0.7), transparent 65%), radial-gradient(ellipse 75% 65% at 85% 75%, rgba(232, 218, 252, 0.75), transparent 65%), linear-gradient(180deg, #faf7ff 0%, #f2ebfc 50%, #faf7ff 100%);
+
+  --gradient-primary: linear-gradient(135deg, #4b1d7d, #6d3fa0, #8a5bc4);
+  --shadow-glow: 0 0 24px rgba(109, 63, 160, 0.18);
+  --shadow-card: 0 14px 36px -12px rgba(45, 16, 84, 0.14);
+  color-scheme: light;
+}
+
+:root[dir="rtl"] {
+  --font-heading: 'Cairo', 'Space Grotesk', system-ui, sans-serif;
+  --font-body: 'Cairo', 'Inter', system-ui, sans-serif;
 }
 
 /* Responsive font sizes */
@@ -98,48 +182,53 @@ html {
   }
 }
 
-body {
-  margin: 0;
-  min-height: 100vh;
-  background-attachment: fixed;
-}
+@layer base {
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--bg-black-plum);
+    color: var(--text-soft-silver);
+    background-attachment: fixed;
+    transition: background-color 220ms ease, color 220ms ease;
+  }
 
-h1, h2, h3 {
-  font-family: var(--font-heading);
-  margin: 0;
-}
+  h1, h2, h3 {
+    font-family: var(--font-heading);
+    margin: 0;
+  }
 
+  h2 {
+    font-size: var(--fs-section);
+    font-weight: 600;
+    line-height: 1.15;
+  }
 
-h2 {
-  font-size: var(--fs-section);
-  font-weight: 600;
-  line-height: 1.15;
-}
+  h3 {
+    font-size: var(--fs-card-title);
+    font-weight: 500;
+    line-height: 1.25;
+  }
 
-h3 {
-  font-size: var(--fs-card-title);
-  font-weight: 500;
-  line-height: 1.25;
-}
+  p {
+    margin: 0;
+  }
 
-p {
-  margin: 0;
-}
+  a:hover {
+    color: var(--glow-soft-violet);
+  }
 
-a:hover {
-  color: var(--glow-soft-violet);
-}
-
-button {
-  font-family: var(--font-body);
-  font-weight: 500;
-  cursor: pointer;
+  button {
+    font-family: var(--font-body);
+    font-weight: 500;
+    cursor: pointer;
+  }
 }
 
 ::selection {
-
+  background: rgba(150, 113, 184, 0.35);
   color: var(--text-pure-white);
 }
+
 [data-scroll-reveal] {
   transition:
     opacity 700ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -164,6 +253,7 @@ button {
     transition: none;
   }
 }
+
 @property --angle {
   syntax: "<angle>";
   initial-value: 0deg;
@@ -211,6 +301,10 @@ button {
   mask-composite: exclude;
   animation: spin-ring 4s linear infinite;
   pointer-events: none;
+}
+
+:root[data-theme="light"] .ring-button::before {
+  background: conic-gradient(from var(--angle), #cbbce0, #cbbce0, #7c58a6, #5e2d91, #cbbce0);
 }
 
 @media (prefers-reduced-motion: reduce) {

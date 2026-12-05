@@ -68,7 +68,7 @@ export default function ProjectImage({
       <span
         role="img"
         aria-label={`${alt}: image unavailable`}
-        className={`flex items-center justify-center bg-[rgba(8,2,15,0.55)] text-[10px] text-[color:var(--text-muted-silver)] ${className ?? ""}`}
+        className={`flex items-center justify-center bg-[var(--surface-media)] text-[10px] text-[color:var(--text-muted-silver)] ${className ?? ""}`}
       >
         Image unavailable
       </span>
@@ -76,7 +76,13 @@ export default function ProjectImage({
   }
 
   if (!resolvedUrl) {
-    return null;
+    return (
+      <span
+        role="status"
+        aria-label={`Loading ${alt}`}
+        className={`block animate-pulse bg-[var(--surface-skeleton-accent)] ${className ?? "h-full w-full"}`}
+      />
+    );
   }
 
   return (

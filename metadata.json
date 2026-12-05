@@ -1,0 +1,8 @@
+{
+  "name": "IsraDev Portfolio",
+  "description": "Portfolio website and project showcase for IsraDev featuring AI, full-stack, and mobile projects.",
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ],
+  "permissions": []
+}

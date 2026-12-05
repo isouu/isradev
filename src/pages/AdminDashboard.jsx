@@ -16,6 +16,7 @@ import {
 import { useAuth } from "../context/useAuth";
 import ProjectImage from "../components/ProjectImage";
 import SkillsManager from "../components/admin/SkillsManager";
+import MessagesManager from "../components/admin/MessagesManager";
 import {
   deleteProjectRecord,
   getSupabaseImagePaths,
@@ -610,7 +611,11 @@ export default function AdminDashboard({
               /
             </span>
             <h1 className="truncate text-base sm:text-lg font-semibold text-[color:var(--text-pure-white)]">
-              {activeView === "projects" ? "Projects Admin" : "Skills Admin"}
+              {activeView === "projects"
+                ? "Projects Admin"
+                : activeView === "skills"
+                ? "Skills Admin"
+                : "Messages & Inquiries"}
             </h1>
           </div>
 
@@ -639,6 +644,7 @@ export default function AdminDashboard({
           {[
             { key: "projects", label: "Projects" },
             { key: "skills", label: "Skills" },
+            { key: "messages", label: "Messages" },
           ].map((tab) => {
             const active = activeView === tab.key;
             return (
@@ -662,6 +668,8 @@ export default function AdminDashboard({
 
         {activeView === "skills" ? (
           <SkillsManager />
+        ) : activeView === "messages" ? (
+          <MessagesManager />
         ) : (
           <>
         {/* Summary Stats */}
@@ -802,13 +810,15 @@ export default function AdminDashboard({
                 className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex min-w-0 items-center gap-4">
-                  <div className="h-16 w-20 shrink-0 overflow-hidden rounded-lg border border-[color:var(--border-glass)]/50 bg-[rgba(8,2,15,0.55)]">
-                    <ProjectImage
-                      imageUrl={project.imageUrl}
-                      alt={`${project.title} preview`}
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
+                  {project.imageUrl && (
+                    <div className="h-16 w-20 shrink-0 overflow-hidden rounded-lg border border-[color:var(--border-glass)]/50 bg-[rgba(8,2,15,0.55)]">
+                      <ProjectImage
+                        imageUrl={project.imageUrl}
+                        alt={`${project.title} preview`}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  )}
                   <div className="flex min-w-0 flex-col gap-1.5">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-[color:var(--text-muted-silver)]">
                       <span className="tabular-nums text-[color:var(--glow-pale-lavender)]">

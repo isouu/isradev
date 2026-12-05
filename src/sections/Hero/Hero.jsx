@@ -1,11 +1,14 @@
+import { usePreferences } from "../../context/usePreferences";
 import RoleTag from "../../components/defaults/RoleTag";
+import AvailabilityBadge from "../../components/defaults/AvailabilityBadge";
 import HeroHeading from "./HeroHeading";
 import ContactButton from "../../components/defaults/ContactButton";
 import Navbar from "../../components/NavBar/Navbar";
 import SocialLinks from "../../components/defaults/SocialLinks";
 
-
 export default function Hero() {
+  const { language, t } = usePreferences();
+
   return (
     <section
       className="min-h-screen px-5 pt-32 pb-12"
@@ -16,14 +19,13 @@ export default function Hero() {
     >
       <Navbar />
       <div className="mx-auto max-w-5xl flex flex-col gap-8 md:max-w-3xl">
-        <RoleTag>AI Engineer · Developer & UI/UX Designer</RoleTag>
+        <AvailabilityBadge label={t.hero.available} />
+        <RoleTag key={language}>{t.hero.roleTag}</RoleTag>
         <HeroHeading />
         <div className="flex flex-col gap-6 mt-4 w-full md:max-w-md">
-          <ContactButton />
-      
+          <ContactButton label={t.hero.contactMe} href="#contact" />
           <SocialLinks />
         </div>
-
       </div>
     </section>
   );

@@ -2,16 +2,21 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./index.css";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { AuthProvider } from "./context/AuthProvider.jsx";
+import { PreferencesProvider } from "./context/PreferencesProvider.jsx";
+import { usePreferences } from "./context/usePreferences.js";
 import Hero from "./sections/Hero/Hero";
 import About from "./sections/About";
 import Skills from "./sections/Skills";
 import Projects from "./sections/Projects";
 import Contact from "./sections/Contact";
 import AdminDashboard from "./pages/AdminDashboard";
+import NotFound from "./pages/NotFound";
+import ScrollToTop from "./components/ScrollToTop";
 
 const CURRENT_YEAR = new Date().getFullYear();
 
 function PortfolioApp() {
+  const { t } = usePreferences();
   const portfolioRef = useRef(null);
   const [pathname, setPathname] = useState(() =>
     typeof window !== "undefined" ? window.location.pathname : "/"
@@ -126,13 +131,21 @@ function PortfolioApp() {
     };
   }, [pathname]);
 
-  function navigateTo(nextPath) {
+  function navigateTo(nextPath, scrollTargetId = "") {
     if (window.location.pathname !== nextPath) {
       window.history.pushState({}, "", nextPath);
       setPathname(nextPath);
-      const prefersReducedMotion = window.matchMedia(
-        "(prefers-reduced-motion: reduce)"
-      ).matches;
+    }
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    if (scrollTargetId) {
+      window.requestAnimationFrame(() => {
+        document.getElementById(scrollTargetId)?.scrollIntoView({
+          behavior: prefersReducedMotion ? "auto" : "smooth",
+        });
+      });
+    } else {
       window.scrollTo({
         top: 0,
         behavior: prefersReducedMotion ? "auto" : "smooth",
@@ -140,15 +153,27 @@ function PortfolioApp() {
     }
   }
 
-  if (pathname.startsWith("/admin")) {
+  const normalizedPath = pathname.replace(/\/+$/, "") || "/";
+
+  if (normalizedPath === "/admin" || normalizedPath.startsWith("/admin/")) {
     return <AdminDashboard onNavigateHome={() => navigateTo("/")} />;
   }
 
+  if (normalizedPath !== "/" && normalizedPath !== "/index.html") {
+    return (
+      <NotFound
+        onNavigateHome={() => navigateTo("/")}
+        onNavigateContact={() => navigateTo("/", "contact")}
+      />
+    );
+  }
+
   return (
-    <div
-      ref={portfolioRef}
-      className="relative isolate overflow-x-clip"
-    >
+    <>
+      <div
+        ref={portfolioRef}
+        className="relative isolate overflow-x-clip"
+      >
       {/* Subtle ambient corner lights */}
       <div
         aria-hidden="true"
@@ -181,32 +206,38 @@ function PortfolioApp() {
         <Hero />
       </div>
       <main>
-        <About />
-        <Skills />
         <Projects />
+        <Skills />
+        <About />
         <Contact />
       </main>
       <footer className="border-t border-[color:var(--border-subtle-silver)]/25 px-5 py-8 text-center text-xs text-[color:var(--text-muted-silver)]">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 sm:flex-row">
-          <p>© {CURRENT_YEAR} IsraDev. All rights reserved.</p>
+          <p>
+            © {CURRENT_YEAR} IsraDev. {t.footer.rights}
+          </p>
           <a
             href="#home"
             className="text-[color:var(--text-soft-silver)] transition-colors hover:text-[color:var(--text-pure-white)]"
           >
-            Back to top
+            {t.footer.backToTop}
           </a>
         </div>
       </footer>
-    </div>
+      </div>
+      <ScrollToTop />
+    </>
   );
 }
 
 function App() {
   return (
     <ErrorBoundary>
-      <AuthProvider>
-        <PortfolioApp />
-      </AuthProvider>
+      <PreferencesProvider>
+        <AuthProvider>
+          <PortfolioApp />
+        </AuthProvider>
+      </PreferencesProvider>
     </ErrorBoundary>
   );
 }

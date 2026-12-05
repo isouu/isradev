@@ -354,9 +354,38 @@ export default function SkillsManager() {
       </form>
 
       {isLoading ? (
-        <p className="text-sm text-[color:var(--text-muted-silver)]">
-          Loading skills...
-        </p>
+        <div
+          role="status"
+          aria-label="Loading skills"
+          className="flex flex-col gap-4"
+        >
+          <span className="sr-only">Loading skills...</span>
+          {[1, 2, 3].map((row) => (
+            <div
+              key={row}
+              aria-hidden="true"
+              className="flex flex-col gap-4 rounded-[var(--radius-card)] border border-[color:var(--border-subtle-silver)]/35 bg-[rgba(28,13,43,0.45)] p-5 animate-pulse"
+            >
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="flex flex-col gap-2 flex-1">
+                  <div className="h-3 w-20 rounded-full bg-[rgba(187,163,208,0.16)]" />
+                  <div className="h-5 w-44 rounded-lg bg-[rgba(187,163,208,0.2)]" />
+                  <div className="h-3.5 w-2/3 rounded-full bg-[rgba(187,163,208,0.12)]" />
+                </div>
+                <div className="flex gap-2">
+                  <div className="h-9 w-20 rounded-[var(--radius-button)] bg-[rgba(150,113,184,0.16)]" />
+                  <div className="h-9 w-20 rounded-[var(--radius-button)] bg-[rgba(150,113,184,0.12)]" />
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <div className="h-9 w-20 rounded-full bg-[rgba(150,113,184,0.16)]" />
+                <div className="h-9 w-24 rounded-full bg-[rgba(150,113,184,0.16)]" />
+                <div className="h-9 w-16 rounded-full bg-[rgba(150,113,184,0.16)]" />
+                <div className="h-9 w-28 rounded-full bg-[rgba(150,113,184,0.16)]" />
+              </div>
+            </div>
+          ))}
+        </div>
       ) : groups.length === 0 ? (
         <p className="rounded-[var(--radius-card)] border border-dashed border-[color:var(--border-glass)]/45 p-8 text-center text-sm text-[color:var(--text-muted-silver)]">
           No skill groups are stored yet. Add one above.
