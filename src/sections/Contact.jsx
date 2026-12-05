@@ -7,6 +7,7 @@ import {
 } from "react-icons/fi";
 import { FaGithub, FaLinkedin, FaWhatsapp } from "react-icons/fa6";
 import { usePreferences } from "../context/usePreferences";
+import { parseApiJson } from "../lib/httpJson";
 import contactWavesImg from "../assets/images/contact_purple_waves_1796223413804.jpg";
 
 const RECIPIENT_EMAIL = "lamoudiisra@gmail.com";
@@ -83,16 +84,14 @@ export default function Contact() {
         }),
       });
 
-      const responseText = await response.text();
-      let result = {};
-      try {
-        result = responseText ? JSON.parse(responseText) : {};
-      } catch (parseErr) {
-        console.error("Failed to parse /api/contact response as JSON:", parseErr, responseText);
+      const parsed = await parseApiJson(response, t.contact.defaultError);
+      if (!parsed.ok) {
+        throw new Error(parsed.error || t.contact.defaultError);
       }
 
-      if (!response.ok) {
-        throw new Error(result.error || (responseText.trim() && !responseText.startsWith("<") ? responseText : t.contact.defaultError));
+      const result = parsed.data;
+      if (!response.ok || result.ok !== true) {
+        throw new Error(result.error || t.contact.defaultError);
       }
 
       if (!result.delivered && result.emailJsConfig) {
@@ -146,7 +145,10 @@ export default function Contact() {
             );
           }
         } catch (emailJsErr) {
-          console.warn("EmailJS browser network warning (message safely saved to inbox):", emailJsErr);
+          console.warn(
+            "EmailJS browser network warning (message safely saved to inbox):",
+            emailJsErr
+          );
         }
       }
 
@@ -155,7 +157,9 @@ export default function Contact() {
     } catch (error) {
       console.error("Contact form submission failed:", error);
       setErrorMessage(
-        error instanceof Error ? error.message : t.contact.defaultError
+        error instanceof Error && error.message
+          ? error.message
+          : t.contact.defaultError
       );
     } finally {
       setIsSending(false);

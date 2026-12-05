@@ -11,6 +11,8 @@ import {
   FiX,
 } from "react-icons/fi";
 
+import { parseApiJson } from "../../lib/httpJson";
+
 const buttonClassName =
   "inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/55 px-3 py-1.5 text-xs font-medium text-[color:var(--text-soft-silver)] transition-colors hover:border-[color:var(--glow-soft-violet)] hover:text-[color:var(--text-pure-white)] whitespace-nowrap shrink-0";
 
@@ -26,11 +28,14 @@ export default function MessagesManager() {
     setError("");
     try {
       const res = await fetch("/api/contact/messages");
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        throw new Error(data.error || "Could not load messages.");
+      const parsed = await parseApiJson(res, "Could not load messages.");
+      if (!parsed.ok) {
+        throw new Error(parsed.error || "Could not load messages.");
       }
-      setMessages(data.messages || []);
+      if (!res.ok || !parsed.data.ok) {
+        throw new Error(parsed.data.error || "Could not load messages.");
+      }
+      setMessages(parsed.data.messages || []);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load messages."
@@ -45,10 +50,13 @@ export default function MessagesManager() {
     async function initialFetch() {
       try {
         const res = await fetch("/api/contact/messages");
-        const data = await res.json();
-        if (active && res.ok && data.ok) {
-          setMessages(data.messages || []);
+        const parsed = await parseApiJson(res, "Failed to load messages.");
+        if (!active) return;
+        if (!parsed.ok || !res.ok || !parsed.data.ok) {
+          setError(parsed.data?.error || parsed.error || "Failed to load messages.");
+          return;
         }
+        setMessages(parsed.data.messages || []);
       } catch (err) {
         if (active) {
           setError(
@@ -74,9 +82,11 @@ export default function MessagesManager() {
       const res = await fetch(`/api/contact/messages/${encodeURIComponent(id)}`, {
         method: "DELETE",
       });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        throw new Error(data.error || "Failed to delete message.");
+      const parsed = await parseApiJson(res, "Failed to delete message.");
+      if (!parsed.ok || !res.ok || !parsed.data.ok) {
+        throw new Error(
+          parsed.data?.error || parsed.error || "Failed to delete message."
+        );
       }
       setMessages((prev) => prev.filter((m) => m.id !== id));
       setConfirmDeleteId(null);

@@ -1,9 +1,10 @@
 import express from "express";
-import type { Request, Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 import nodemailer from "nodemailer";
 import emailjs, { EmailJSResponseStatus } from "@emailjs/nodejs";
 import { rateLimit } from "express-rate-limit";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import fs from "node:fs";
 import fsPromises from "node:fs/promises";
@@ -32,8 +33,24 @@ interface StoredMessage {
   deliveryError?: string;
 }
 
-const dataDir = path.join(projectRoot, "data");
-const messagesFile = path.join(dataDir, "messages.json");
+const primaryDataDir = path.join(projectRoot, "data");
+const fallbackDataDir = path.join(os.tmpdir(), "isradev-data");
+
+function resolveWritableMessagesFile(): string {
+  for (const dir of [primaryDataDir, fallbackDataDir]) {
+    try {
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      return path.join(dir, "messages.json");
+    } catch {
+      // Try next writable directory
+    }
+  }
+  return path.join(fallbackDataDir, "messages.json");
+}
+
+const messagesFile = resolveWritableMessagesFile();
 
 async function saveMessage(
   data: { name: string; email: string; subject: string; message: string },
@@ -54,8 +71,9 @@ async function saveMessage(
   };
 
   try {
-    if (!fs.existsSync(dataDir)) {
-      fs.mkdirSync(dataDir, { recursive: true });
+    const dir = path.dirname(messagesFile);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
     }
     let list: StoredMessage[] = [];
     if (fs.existsSync(messagesFile)) {
@@ -636,16 +654,40 @@ async function startServer() {
     }
   });
 
-  // Global API error handler middleware
-  app.use((err: any, _req: Request, res: Response, _next: Function) => {
-    console.error("[Express Global Error]:", err);
-    if (!res.headersSent) {
-      res.status(500).json({
-        ok: false,
-        error: err instanceof Error ? err.message : "Internal server error",
-      });
-    }
+  // Ensure any unmatched /api/* route returns valid JSON instead of HTML or empty response
+  app.all("/api/{*splat}", (_req: Request, res: Response) => {
+    return res.status(404).json({
+      ok: false,
+      error: "API endpoint not found.",
+    });
   });
+
+  // Global API error handler middleware
+  app.use(
+    (
+      err: Error & { status?: number; statusCode?: number },
+      _req: Request,
+      res: Response,
+      _next: NextFunction
+    ) => {
+      console.error("[Express Global Error]:", err);
+      if (!res.headersSent) {
+        const status =
+          typeof err?.status === "number"
+            ? err.status
+            : typeof err?.statusCode === "number"
+              ? err.statusCode
+              : 500;
+        res.status(status).json({
+          ok: false,
+          error:
+            err instanceof Error && err.message
+              ? err.message
+              : "Internal server error",
+        });
+      }
+    }
+  );
 
   if (process.env.NODE_ENV === "production") {
     const distDir = path.join(projectRoot, "dist");
