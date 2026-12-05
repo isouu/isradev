@@ -109,6 +109,7 @@ export default function AdminDashboard({
   const [statusFilter, setStatusFilter] = useState("all");
   const [activeView, setActiveView] = useState("projects");
 
+  const [editorOpen, setEditorOpen] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [formState, setFormState] = useState(EMPTY_FORM);
