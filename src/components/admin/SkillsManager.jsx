@@ -19,10 +19,10 @@ const EMPTY_GROUP = {
 };
 
 const inputClassName =
-  "min-h-[42px] w-full rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/60 bg-[rgba(8,2,15,0.55)] px-3.5 text-sm text-[color:var(--text-pure-white)] placeholder:text-[color:var(--text-muted-silver)] focus:border-[color:var(--glow-soft-violet)] focus:outline-none";
+  "min-h-[42px] w-full rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/65 bg-[var(--surface-input)] px-3.5 text-sm text-[color:var(--text-pure-white)] placeholder:text-[color:var(--text-muted-silver)] transition-colors focus:border-[color:var(--glow-soft-violet)] focus:bg-[var(--surface-input-focus)] focus:outline-none";
 
 const buttonClassName =
-  "inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/55 px-3 py-1.5 text-xs font-medium text-[color:var(--text-soft-silver)] transition-colors hover:border-[color:var(--glow-soft-violet)] hover:text-[color:var(--text-pure-white)]";
+  "inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/60 bg-[var(--surface-control)] px-3.5 py-1.5 text-xs font-medium text-[color:var(--text-soft-silver)] transition-colors hover:border-[color:var(--glow-soft-violet)] hover:text-[color:var(--text-pure-white)] whitespace-nowrap shrink-0";
 
 function errorMessage(error) {
   return error instanceof Error ? error.message : "The skills update failed.";
@@ -241,7 +241,7 @@ export default function SkillsManager() {
       {error && (
         <p
           role="alert"
-          className="rounded-[var(--radius-button)] border border-rose-400/40 bg-rose-950/35 px-4 py-3 text-sm text-rose-200"
+          className="rounded-[var(--radius-button)] border border-rose-500/40 dark:border-rose-400/40 bg-rose-500/10 dark:bg-rose-950/35 px-4 py-3 text-sm text-rose-700 dark:text-rose-200"
         >
           {error}
         </p>
@@ -249,7 +249,7 @@ export default function SkillsManager() {
       {notice && (
         <p
           role="status"
-          className="rounded-[var(--radius-button)] border border-emerald-400/35 bg-emerald-950/25 px-4 py-3 text-sm text-emerald-200"
+          className="rounded-[var(--radius-button)] border border-emerald-500/40 dark:border-emerald-400/35 bg-emerald-500/10 dark:bg-emerald-950/25 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-200"
         >
           {notice}
         </p>
@@ -257,7 +257,7 @@ export default function SkillsManager() {
 
       <form
         onSubmit={handleSaveGroup}
-        className="flex flex-col gap-4 rounded-[var(--radius-card)] border border-[color:var(--border-subtle-silver)]/40 bg-[rgba(28,13,43,0.45)] p-5"
+        className="flex flex-col gap-4 rounded-[var(--radius-card)] border border-[color:var(--border-subtle-silver)]/45 bg-[var(--surface-card)] p-5 sm:p-6 shadow-[var(--shadow-card)] backdrop-blur-md"
       >
         <h3 className="text-lg font-medium text-[color:var(--text-silver-white)]">
           {editingGroupId ? "Edit skill group" : "Create skill group"}
@@ -364,30 +364,30 @@ export default function SkillsManager() {
             <div
               key={row}
               aria-hidden="true"
-              className="flex flex-col gap-4 rounded-[var(--radius-card)] border border-[color:var(--border-subtle-silver)]/35 bg-[rgba(28,13,43,0.45)] p-5 animate-pulse"
+              className="flex flex-col gap-4 rounded-[var(--radius-card)] border border-[color:var(--border-subtle-silver)]/35 bg-[var(--surface-card)] p-5 animate-pulse"
             >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex flex-col gap-2 flex-1">
-                  <div className="h-3 w-20 rounded-full bg-[rgba(187,163,208,0.16)]" />
-                  <div className="h-5 w-44 rounded-lg bg-[rgba(187,163,208,0.2)]" />
-                  <div className="h-3.5 w-2/3 rounded-full bg-[rgba(187,163,208,0.12)]" />
+                  <div className="h-3 w-20 rounded-full bg-[var(--surface-skeleton-base)]" />
+                  <div className="h-5 w-44 rounded-lg bg-[var(--surface-skeleton-accent)]" />
+                  <div className="h-3.5 w-2/3 rounded-full bg-[var(--surface-skeleton-base)]" />
                 </div>
                 <div className="flex gap-2">
-                  <div className="h-9 w-20 rounded-[var(--radius-button)] bg-[rgba(150,113,184,0.16)]" />
-                  <div className="h-9 w-20 rounded-[var(--radius-button)] bg-[rgba(150,113,184,0.12)]" />
+                  <div className="h-9 w-20 rounded-[var(--radius-button)] bg-[var(--surface-skeleton-accent)]" />
+                  <div className="h-9 w-20 rounded-[var(--radius-button)] bg-[var(--surface-skeleton-base)]" />
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
-                <div className="h-9 w-20 rounded-full bg-[rgba(150,113,184,0.16)]" />
-                <div className="h-9 w-24 rounded-full bg-[rgba(150,113,184,0.16)]" />
-                <div className="h-9 w-16 rounded-full bg-[rgba(150,113,184,0.16)]" />
-                <div className="h-9 w-28 rounded-full bg-[rgba(150,113,184,0.16)]" />
+                <div className="h-9 w-20 rounded-full bg-[var(--surface-skeleton-accent)]" />
+                <div className="h-9 w-24 rounded-full bg-[var(--surface-skeleton-accent)]" />
+                <div className="h-9 w-16 rounded-full bg-[var(--surface-skeleton-accent)]" />
+                <div className="h-9 w-28 rounded-full bg-[var(--surface-skeleton-accent)]" />
               </div>
             </div>
           ))}
         </div>
       ) : groups.length === 0 ? (
-        <p className="rounded-[var(--radius-card)] border border-dashed border-[color:var(--border-glass)]/45 p-8 text-center text-sm text-[color:var(--text-muted-silver)]">
+        <p className="rounded-[var(--radius-card)] border border-dashed border-[color:var(--border-glass)]/50 bg-[var(--surface-card)] p-8 text-center text-sm text-[color:var(--text-muted-silver)]">
           No skill groups are stored yet. Add one above.
         </p>
       ) : (
@@ -395,7 +395,7 @@ export default function SkillsManager() {
           {groups.map((group) => (
             <article
               key={group.id}
-              className="flex flex-col gap-4 rounded-[var(--radius-card)] border border-[color:var(--border-subtle-silver)]/40 bg-[rgba(28,13,43,0.45)] p-5"
+              className="flex flex-col gap-4 rounded-[var(--radius-card)] border border-[color:var(--border-subtle-silver)]/45 bg-[var(--surface-card)] p-5 sm:p-6 shadow-[var(--shadow-card)] backdrop-blur-md transition-colors hover:border-[color:var(--border-glass)]/75"
             >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
@@ -426,7 +426,7 @@ export default function SkillsManager() {
                         type="button"
                         disabled={isSaving}
                         onClick={() => void handleDeleteGroup(group)}
-                        className={`${buttonClassName} border-rose-400/50 text-rose-200`}
+                        className={`${buttonClassName} border-rose-500/50 dark:border-rose-400/50 text-rose-700 dark:text-rose-200`}
                       >
                         Confirm delete
                       </button>
@@ -443,7 +443,7 @@ export default function SkillsManager() {
                     <button
                       type="button"
                       onClick={() => setConfirmGroupId(group.id)}
-                      className={`${buttonClassName} text-rose-300/90`}
+                      className={`${buttonClassName} text-rose-600 dark:text-rose-300`}
                     >
                       <FiTrash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       Delete
@@ -456,7 +456,7 @@ export default function SkillsManager() {
                 {group.items.map((technology) => (
                   <li
                     key={technology.id}
-                    className="flex min-h-[38px] items-center gap-2 rounded-full border border-[color:var(--border-glass)]/40 bg-[rgba(41,7,71,0.24)] px-3 py-1.5 text-sm text-[color:var(--text-silver-white)]"
+                    className="flex min-h-[38px] items-center gap-2 rounded-full border border-[color:var(--border-glass)]/45 bg-[var(--surface-pill)] px-3 py-1.5 text-sm text-[color:var(--text-silver-white)]"
                   >
                     {editingTechnology?.id === technology.id ? (
                       <form
@@ -477,75 +477,75 @@ export default function SkillsManager() {
                           }
                           className="w-36 bg-transparent text-xs outline-none"
                         />
-                        <button
-                          type="submit"
-                          disabled={isSaving}
-                          aria-label="Save technology"
-                          className="text-emerald-300"
-                        >
-                          <FiCheck aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setEditingTechnology(null)}
-                          aria-label="Cancel technology edit"
-                          className="text-[color:var(--text-muted-silver)]"
-                        >
-                          <FiX aria-hidden="true" />
-                        </button>
-                      </form>
-                    ) : (
-                      <>
-                        <span>{technology.name}</span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setEditingTechnology({
-                              id: technology.id,
-                              name: technology.name,
-                            })
-                          }
-                          aria-label={`Edit ${technology.name}`}
-                          className="text-[color:var(--text-muted-silver)] hover:text-[color:var(--text-pure-white)]"
-                        >
-                          <FiEdit2 className="h-3 w-3" aria-hidden="true" />
-                        </button>
-                        {confirmTechnologyId === technology.id ? (
-                          <>
-                            <button
-                              type="button"
-                              disabled={isSaving}
-                              onClick={() =>
-                                void handleDeleteTechnology(technology)
-                              }
-                              aria-label={`Confirm deleting ${technology.name}`}
-                              className="text-rose-300"
-                            >
-                              <FiCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmTechnologyId(null)}
-                              aria-label="Cancel technology deletion"
-                              className="text-[color:var(--text-muted-silver)]"
-                            >
-                              <FiX className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                          </>
-                        ) : (
+                          <button
+                            type="submit"
+                            disabled={isSaving}
+                            aria-label="Save technology"
+                            className="text-emerald-600 dark:text-emerald-300"
+                          >
+                            <FiCheck aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingTechnology(null)}
+                            aria-label="Cancel technology edit"
+                            className="text-[color:var(--text-muted-silver)]"
+                          >
+                            <FiX aria-hidden="true" />
+                          </button>
+                        </form>
+                      ) : (
+                        <>
+                          <span>{technology.name}</span>
                           <button
                             type="button"
                             onClick={() =>
-                              setConfirmTechnologyId(technology.id)
+                              setEditingTechnology({
+                                id: technology.id,
+                                name: technology.name,
+                              })
                             }
-                            aria-label={`Delete ${technology.name}`}
-                            className="text-rose-300/80 hover:text-rose-200"
+                            aria-label={`Edit ${technology.name}`}
+                            className="text-[color:var(--text-muted-silver)] hover:text-[color:var(--text-pure-white)]"
                           >
-                            <FiTrash2 className="h-3 w-3" aria-hidden="true" />
+                            <FiEdit2 className="h-3 w-3" aria-hidden="true" />
                           </button>
-                        )}
-                      </>
-                    )}
+                          {confirmTechnologyId === technology.id ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={isSaving}
+                                onClick={() =>
+                                  void handleDeleteTechnology(technology)
+                                }
+                                aria-label={`Confirm deleting ${technology.name}`}
+                                className="text-rose-600 dark:text-rose-300"
+                              >
+                                <FiCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmTechnologyId(null)}
+                                aria-label="Cancel technology deletion"
+                                className="text-[color:var(--text-muted-silver)]"
+                              >
+                                <FiX className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setConfirmTechnologyId(technology.id)
+                              }
+                              aria-label={`Delete ${technology.name}`}
+                              className="text-rose-600 dark:text-rose-300/80 hover:text-rose-700 dark:hover:text-rose-200"
+                            >
+                              <FiTrash2 className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                          )}
+                        </>
+                      )}
                   </li>
                 ))}
               </ul>

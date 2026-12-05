@@ -1,4 +1,36 @@
+import { parseApiJson } from "./httpJson";
 import { supabase } from "./supabaseClient";
+
+const SEEN_MESSAGES_STORAGE_KEY = "isradev_seen_message_ids";
+
+export function getSeenMessageIds() {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const raw = window.localStorage.getItem(SEEN_MESSAGES_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.filter((v) => typeof v === "string")) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+export function markMessageIdsAsSeen(ids) {
+  if (typeof window === "undefined") return new Set();
+  const next = getSeenMessageIds();
+  for (const id of ids) {
+    if (typeof id === "string" && id) {
+      next.add(id);
+    }
+  }
+  const list = Array.from(next).slice(-1000);
+  try {
+    window.localStorage.setItem(SEEN_MESSAGES_STORAGE_KEY, JSON.stringify(list));
+  } catch {
+    // Ignore storage quota/privacy mode failures
+  }
+  return new Set(list);
+}
 
 function isMissingTableError(error) {
   if (!error) return false;
@@ -86,6 +118,46 @@ export async function listContactMessagesFromSupabase() {
     console.warn("Supabase contact_messages list error:", err);
     return { supported: false, messages: [] };
   }
+}
+
+export async function fetchCombinedMessages() {
+  const [supabaseRes, apiRes] = await Promise.all([
+    listContactMessagesFromSupabase(),
+    fetch("/api/contact/messages")
+      .then(async (res) => {
+        const parsed = await parseApiJson(res, "Could not load messages.");
+        if (!parsed.ok || !res.ok || !parsed.data.ok) {
+          return {
+            ok: false,
+            messages: [],
+            error: parsed.data?.error || parsed.error,
+          };
+        }
+        return { ok: true, messages: parsed.data.messages || [] };
+      })
+      .catch((err) => ({
+        ok: false,
+        messages: [],
+        error: err instanceof Error ? err.message : "Could not load messages.",
+      })),
+  ]);
+
+  if (!supabaseRes.supported && !apiRes.ok) {
+    throw new Error(apiRes.error || "Could not load messages.");
+  }
+
+  const byId = new Map();
+  for (const item of [...(supabaseRes.messages || []), ...(apiRes.messages || [])]) {
+    if (!item || !item.id) continue;
+    const existing = byId.get(item.id);
+    if (!existing || (!existing.delivered && item.delivered)) {
+      byId.set(item.id, item);
+    }
+  }
+
+  return Array.from(byId.values()).sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
 }
 
 export async function markContactMessageDeliveredInSupabase(
