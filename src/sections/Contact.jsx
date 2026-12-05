@@ -98,52 +98,55 @@ export default function Contact() {
       if (!result.delivered && result.emailJsConfig) {
         const { serviceId, templateId, publicKey, toEmail } =
           result.emailJsConfig;
-        const emailJsRes = await fetch(
-          "https://api.emailjs.com/api/v1.0/email/send",
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              service_id: serviceId,
-              template_id: templateId,
-              user_id: publicKey,
-              template_params: {
-                name: trimmedName,
-                from_name: trimmedName,
-                email: trimmedEmail,
-                from_email: trimmedEmail,
-                reply_to: trimmedEmail,
-                subject: trimmedSubject,
-                title: trimmedSubject,
-                message: trimmedMessage,
-                to_email: toEmail,
-              },
-            }),
-          }
-        );
-
-        if (emailJsRes.ok) {
-          if (result.id) {
-            void fetch(
-              `/api/contact/messages/${encodeURIComponent(result.id)}`,
-              {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  delivered: true,
-                  deliveryMethod: "EmailJS",
-                }),
-              }
-            ).catch(() => {});
-          }
-        } else {
-          const emailJsError = await emailJsRes.text().catch(() => "");
-          console.warn(
-            "EmailJS browser delivery failed:",
-            emailJsRes.status,
-            emailJsError
+        try {
+          const emailJsRes = await fetch(
+            "https://api.emailjs.com/api/v1.0/email/send",
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                service_id: serviceId,
+                template_id: templateId,
+                user_id: publicKey,
+                template_params: {
+                  name: trimmedName,
+                  from_name: trimmedName,
+                  email: trimmedEmail,
+                  from_email: trimmedEmail,
+                  reply_to: trimmedEmail,
+                  subject: trimmedSubject,
+                  title: trimmedSubject,
+                  message: trimmedMessage,
+                  to_email: toEmail,
+                },
+              }),
+            }
           );
-          throw new Error(emailJsError || t.contact.defaultError);
+
+          if (emailJsRes.ok) {
+            if (result.id) {
+              void fetch(
+                `/api/contact/messages/${encodeURIComponent(result.id)}`,
+                {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    delivered: true,
+                    deliveryMethod: "EmailJS",
+                  }),
+                }
+              ).catch(() => {});
+            }
+          } else {
+            const emailJsError = await emailJsRes.text().catch(() => "");
+            console.warn(
+              "EmailJS browser delivery warning (message safely saved to inbox):",
+              emailJsRes.status,
+              emailJsError
+            );
+          }
+        } catch (emailJsErr) {
+          console.warn("EmailJS browser network warning (message safely saved to inbox):", emailJsErr);
         }
       }
 
