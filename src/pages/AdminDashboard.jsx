@@ -121,6 +121,7 @@ export default function AdminDashboard({
   const [loginPassword, setLoginPassword] = useState("");
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [numberFilter, setNumberFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [activeView, setActiveView] = useState("projects");
 
@@ -254,6 +255,7 @@ export default function AdminDashboard({
       setLoginError("");
       setLoginPassword("");
       setSearchQuery("");
+      setNumberFilter("");
       setStatusFilter("all");
       setActiveView("projects");
       setEditorOpen(false);
@@ -519,7 +521,12 @@ export default function AdminDashboard({
       (statusFilter === "published" && project.published) ||
       (statusFilter === "drafts" && !project.published);
 
+    const projectNumber = String(project.order ?? 0);
+    const cleanedNumber = numberFilter.trim().replace(/^#/, "");
+    const matchesNumber = !cleanedNumber || projectNumber === cleanedNumber;
+
     const q = searchQuery.trim().toLowerCase();
+    const qStripped = q.replace(/^#/, "");
     const matchesQuery =
       !q ||
       String(project.title || "")
@@ -527,9 +534,10 @@ export default function AdminDashboard({
         .includes(q) ||
       String(project.discipline || "")
         .toLowerCase()
-        .includes(q);
+        .includes(q) ||
+      (qStripped !== "" && projectNumber === qStripped);
 
-    return matchesStatus && matchesQuery;
+    return matchesStatus && matchesNumber && matchesQuery;
   });
 
   if (authLoading) {
@@ -938,6 +946,26 @@ export default function AdminDashboard({
                 placeholder="Search projects..."
                 aria-label="Search projects"
                 className="min-h-[42px] w-full rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/60 bg-[var(--surface-input)] pl-10 pr-4 text-sm text-[color:var(--text-silver-white)] placeholder:text-[color:var(--text-muted-silver)] focus:border-[color:var(--glow-soft-violet)] focus:bg-[var(--surface-input-focus)] focus:outline-none"
+              />
+            </div>
+
+            <div className="relative w-full sm:w-28 shrink-0">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[color:var(--glow-pale-lavender)]"
+              >
+                #
+              </span>
+              <input
+                type="number"
+                min={0}
+                step={1}
+                inputMode="numeric"
+                value={numberFilter}
+                onChange={(e) => setNumberFilter(e.target.value)}
+                placeholder="1"
+                aria-label="Filter by project number"
+                className="min-h-[42px] w-full rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/60 bg-[var(--surface-input)] pl-7 pr-3 text-sm text-[color:var(--text-silver-white)] placeholder:text-[color:var(--text-muted-silver)] focus:border-[color:var(--glow-soft-violet)] focus:bg-[var(--surface-input-focus)] focus:outline-none tabular-nums"
               />
             </div>
 

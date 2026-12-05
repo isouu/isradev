@@ -8,6 +8,7 @@ import Hero from "./sections/Hero/Hero";
 import About from "./sections/About";
 import Skills from "./sections/Skills";
 import Projects from "./sections/Projects";
+import ProjectDetailsView from "./components/projects/ProjectDetailsView";
 import Contact from "./sections/Contact";
 import AdminDashboard from "./pages/AdminDashboard";
 import NotFound from "./pages/NotFound";
@@ -22,25 +23,67 @@ const isAdminRoute = (path) =>
   path === "/login" ||
   path === "/admin-login";
 
+const getProjectIdFromPath = (path) => {
+  const match = path.match(/^\/projects\/([^/]+)$/);
+  if (!match) {
+    return null;
+  }
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
+};
+
 function PortfolioApp() {
   const { t } = usePreferences();
   const { user, signOut } = useAuth();
   const portfolioRef = useRef(null);
+  const pendingScrollActionRef = useRef(null);
+  const [selectedProject, setSelectedProject] = useState(null);
   const [pathname, setPathname] = useState(() =>
     typeof window !== "undefined" ? window.location.pathname : "/"
   );
 
   useEffect(() => {
-    function handlePopState() {
+    function handlePopState(event) {
       const nextPath = window.location.pathname;
       if (!isAdminRoute(nextPath) && user) {
         void signOut();
+      }
+      if (getProjectIdFromPath(nextPath)) {
+        window.scrollTo({ top: 0, behavior: "auto" });
+      } else if (typeof event.state?.portfolioScrollY === "number") {
+        pendingScrollActionRef.current = {
+          type: "restore",
+          y: event.state.portfolioScrollY,
+        };
       }
       setPathname(nextPath);
     }
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, [user, signOut]);
+
+  useEffect(() => {
+    const normalized = pathname.replace(/\/+$/, "") || "/";
+    if (
+      (normalized === "/" || normalized === "/index.html") &&
+      pendingScrollActionRef.current
+    ) {
+      const action = pendingScrollActionRef.current;
+      pendingScrollActionRef.current = null;
+      window.requestAnimationFrame(() => {
+        if (action.type === "restore") {
+          window.scrollTo({ top: action.y, behavior: "auto" });
+        } else if (action.type === "section") {
+          document.getElementById(action.id)?.scrollIntoView({
+            behavior: "auto",
+          });
+        }
+      });
+    }
+  }, [pathname]);
 
   useLayoutEffect(() => {
     const root = portfolioRef.current;
@@ -168,6 +211,35 @@ function PortfolioApp() {
     }
   }
 
+  function openProjectDetails(project) {
+    if (!project?.id) {
+      return;
+    }
+    window.history.replaceState(
+      {
+        ...(window.history.state || {}),
+        portfolioScrollY: window.scrollY,
+      },
+      "",
+      window.location.pathname + window.location.search + window.location.hash
+    );
+    const nextPath = `/projects/${encodeURIComponent(project.id)}`;
+    setSelectedProject(project);
+    window.history.pushState({ fromPortfolio: true }, "", nextPath);
+    setPathname(nextPath);
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }
+
+  function handleBackToMyWork() {
+    if (window.history.state?.fromPortfolio) {
+      window.history.back();
+      return;
+    }
+    pendingScrollActionRef.current = { type: "section", id: "projects" };
+    window.history.pushState({}, "", "/");
+    setPathname("/");
+  }
+
   const normalizedPath = pathname.replace(/\/+$/, "") || "/";
 
   if (
@@ -180,6 +252,21 @@ function PortfolioApp() {
       <AdminDashboard
         currentPath={normalizedPath}
         onNavigateHome={() => navigateTo("/")}
+      />
+    );
+  }
+
+  const activeProjectId = getProjectIdFromPath(normalizedPath);
+  if (activeProjectId) {
+    return (
+      <ProjectDetailsView
+        projectId={activeProjectId}
+        initialProject={
+          selectedProject && selectedProject.id === activeProjectId
+            ? selectedProject
+            : null
+        }
+        onBackToWork={handleBackToMyWork}
       />
     );
   }
@@ -231,7 +318,7 @@ function PortfolioApp() {
         <Hero />
       </div>
       <main>
-        <Projects />
+        <Projects onSelectProject={openProjectDetails} />
         <Skills />
         <About />
         <Contact />

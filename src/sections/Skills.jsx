@@ -299,18 +299,18 @@ export default function Skills() {
           {isLoadingSkills ? (
             <div
               aria-hidden="true"
-              className="flex flex-wrap items-center gap-1.5 rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/45 bg-[var(--surface-control)] p-1.5 backdrop-blur-md animate-pulse"
+              className="flex max-w-full items-center gap-2 overflow-x-auto pb-1 sm:pb-0 animate-pulse"
             >
-              <div className="h-[38px] w-14 rounded-[8px] bg-[var(--surface-skeleton-accent)]" />
-              <div className="h-[38px] w-24 rounded-[8px] bg-[var(--surface-skeleton-base)]" />
-              <div className="h-[38px] w-24 rounded-[8px] bg-[var(--surface-skeleton-base)]" />
-              <div className="h-[38px] w-24 rounded-[8px] bg-[var(--surface-skeleton-base)]" />
+              <div className="h-9 w-16 shrink-0 rounded-full bg-[var(--surface-skeleton-accent)]" />
+              <div className="h-9 w-24 shrink-0 rounded-full bg-[var(--surface-skeleton-base)]" />
+              <div className="h-9 w-24 shrink-0 rounded-full bg-[var(--surface-skeleton-base)]" />
+              <div className="h-9 w-24 shrink-0 rounded-full bg-[var(--surface-skeleton-base)]" />
             </div>
           ) : (
             <div
               role="tablist"
               aria-label={t.skills.filterLabel}
-              className="flex flex-wrap items-center gap-1.5 rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/45 bg-[var(--surface-control)] p-1.5 backdrop-blur-md"
+              className="flex max-w-full items-center gap-2 sm:gap-2.5 overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {filterOptions.map((option) => {
                 const isActive = selectedKey === option.key;
@@ -321,10 +321,10 @@ export default function Skills() {
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => setActiveCategoryKey(option.key)}
-                    className={`min-h-[38px] rounded-[8px] px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-all duration-200 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)] ${
+                    className={`min-h-[38px] rounded-full px-4 py-1.5 text-xs sm:text-sm font-medium transition-all duration-200 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)] ${
                       isActive
-                        ? "bg-[var(--purple-deep-violet)] text-[color:var(--text-on-accent)] border border-[color:var(--border-glass)]/70 shadow-[0_0_16px_rgba(150,113,184,0.2)]"
-                        : "text-[color:var(--text-muted-silver)] border border-transparent hover:text-[color:var(--text-pure-white)]"
+                        ? "border border-[#9671B8]/75 bg-[#502477]/80 dark:bg-[#290747]/95 text-white shadow-[0_0_16px_rgba(150,113,184,0.22)]"
+                        : "border border-[#9671B8]/35 bg-transparent text-[color:var(--text-soft-silver)] hover:border-[#9671B8]/70 hover:bg-[#502477]/12 dark:hover:bg-[#290747]/45 hover:text-[color:var(--text-pure-white)]"
                     }`}
                   >
                     {option.label}

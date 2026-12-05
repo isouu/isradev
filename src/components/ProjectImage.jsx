@@ -6,10 +6,12 @@ import {
 
 export default function ProjectImage({
   imageUrl,
+  fallbackSrc = "",
   alt,
   className,
   onError,
 }) {
+  const effectiveSource = imageUrl || fallbackSrc;
   const [resolvedUrl, setResolvedUrl] = useState("");
   const [failed, setFailed] = useState(false);
 
@@ -20,26 +22,31 @@ export default function ProjectImage({
     async function resolveImage() {
       setResolvedUrl("");
       setFailed(false);
-      if (typeof imageUrl !== "string" || !imageUrl) {
+      if (typeof effectiveSource !== "string" || !effectiveSource) {
         return;
       }
 
       if (
-        /^\/(?!\/)[a-zA-Z0-9_./-]+$/.test(imageUrl) ||
-        /^https?:\/\//i.test(imageUrl)
+        /^\/(?!\/)[a-zA-Z0-9_./-]+$/.test(effectiveSource) ||
+        /^https?:\/\//i.test(effectiveSource) ||
+        /^data:image\//i.test(effectiveSource)
       ) {
-        setResolvedUrl(imageUrl);
+        setResolvedUrl(effectiveSource);
         return;
       }
 
-      if (!isSupabaseStoragePath(imageUrl)) {
+      if (!isSupabaseStoragePath(effectiveSource)) {
+        if (fallbackSrc && fallbackSrc !== effectiveSource) {
+          setResolvedUrl(fallbackSrc);
+          return;
+        }
         setFailed(true);
         onError?.();
         return;
       }
 
       try {
-        const blob = await downloadProjectImage(imageUrl);
+        const blob = await downloadProjectImage(effectiveSource);
         if (!active) {
           return;
         }
@@ -47,6 +54,10 @@ export default function ProjectImage({
         setResolvedUrl(objectUrl);
       } catch {
         if (active) {
+          if (fallbackSrc && fallbackSrc !== effectiveSource) {
+            setResolvedUrl(fallbackSrc);
+            return;
+          }
           setFailed(true);
           onError?.();
         }
@@ -61,9 +72,9 @@ export default function ProjectImage({
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [imageUrl, onError]);
+  }, [effectiveSource, fallbackSrc, onError]);
 
-  if (failed) {
+  if (failed || !effectiveSource) {
     return (
       <span
         role="img"
@@ -90,6 +101,10 @@ export default function ProjectImage({
       src={resolvedUrl}
       alt={alt}
       onError={() => {
+        if (fallbackSrc && resolvedUrl !== fallbackSrc) {
+          setResolvedUrl(fallbackSrc);
+          return;
+        }
         setFailed(true);
         onError?.();
       }}
