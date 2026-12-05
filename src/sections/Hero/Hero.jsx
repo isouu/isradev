@@ -11,18 +11,18 @@ export default function Hero() {
 
   return (
     <section
-      className="min-h-screen px-5 pt-32 pb-12"
+      className="px-5 pt-24 pb-8 sm:pt-26 sm:pb-10 md:min-h-screen md:pb-12"
       style={{
         background:
           "radial-gradient(ellipse at 80% 100%, var(--purple-dark-royal), transparent 60%)",
       }}
     >
       <Navbar />
-      <div className="mx-auto max-w-5xl flex flex-col gap-8 md:max-w-3xl">
+      <div className="mx-auto max-w-5xl flex flex-col gap-5 sm:gap-6 md:max-w-3xl">
         <AvailabilityBadge label={t.hero.available} />
         <RoleTag key={language}>{t.hero.roleTag}</RoleTag>
         <HeroHeading />
-        <div className="flex flex-col gap-6 mt-4 w-full md:max-w-md">
+        <div className="flex flex-col gap-4 mt-1 w-full md:max-w-md">
           <ContactButton label={t.hero.contactMe} href="#contact" />
           <SocialLinks />
         </div>
