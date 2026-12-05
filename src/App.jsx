@@ -155,8 +155,18 @@ function PortfolioApp() {
 
   const normalizedPath = pathname.replace(/\/+$/, "") || "/";
 
-  if (normalizedPath === "/admin" || normalizedPath.startsWith("/admin/")) {
-    return <AdminDashboard onNavigateHome={() => navigateTo("/")} />;
+  if (
+    normalizedPath === "/admin" ||
+    normalizedPath.startsWith("/admin/") ||
+    normalizedPath === "/login" ||
+    normalizedPath === "/admin-login"
+  ) {
+    return (
+      <AdminDashboard
+        currentPath={normalizedPath}
+        onNavigateHome={() => navigateTo("/")}
+      />
+    );
   }
 
   if (normalizedPath !== "/" && normalizedPath !== "/index.html") {

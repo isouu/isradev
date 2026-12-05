@@ -86,6 +86,7 @@ function isValidUrlOrPath(value, allowStoragePath = false) {
 
 export default function AdminDashboard({
   onNavigateHome,
+  currentPath = "/admin",
 }) {
   const {
     user,
@@ -443,6 +444,67 @@ export default function AdminDashboard({
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--bg-black-plum)] px-5 text-sm text-[color:var(--text-soft-silver)]">
         Checking administrator session...
+      </div>
+    );
+  }
+
+  if (user && (currentPath === "/login" || currentPath === "/admin/login")) {
+    return (
+      <div className="relative isolate flex min-h-screen items-center justify-center overflow-hidden bg-[var(--bg-black-plum)] px-5 py-16">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-32 -left-32 h-96 w-96 rounded-full opacity-35 blur-[120px]"
+          style={{
+            background:
+              "radial-gradient(circle, var(--glow-soft-violet), transparent 70%)",
+          }}
+        />
+        <div className="w-full max-w-md rounded-[24px] border border-[color:var(--border-glass)]/55 bg-[rgba(20,5,34,0.62)] p-8 sm:p-10 backdrop-blur-[22px] shadow-[0_24px_70px_-15px_rgba(0,0,0,0.75)] text-center">
+          <div className="flex flex-col gap-3">
+            <p className="text-xs font-semibold tracking-[0.22em] text-[color:var(--glow-pale-lavender)]">
+              ISRA.DEV ADMIN
+            </p>
+            <h1 className="text-2xl sm:text-3xl font-semibold bg-[image:var(--gradient-text)] bg-clip-text text-transparent">
+              Admin Session Active
+            </h1>
+            <p className="text-sm leading-relaxed text-[color:var(--text-soft-silver)]">
+              You are currently signed in as{" "}
+              <span className="font-semibold text-[color:var(--text-pure-white)]">
+                {adminEmail}
+              </span>
+              .
+            </p>
+          </div>
+
+          <div className="mt-7 flex flex-col gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                window.history.pushState({}, "", "/admin");
+                window.dispatchEvent(new PopStateEvent("popstate"));
+              }}
+              className="inline-flex min-h-[48px] w-full items-center justify-center rounded-[var(--radius-button)] bg-[image:var(--gradient-primary)] px-5 py-3 text-sm font-medium text-[color:var(--text-pure-white)] shadow-[0_10px_28px_-8px_rgba(150,113,184,0.5)] transition-transform hover:-translate-y-0.5"
+            >
+              Open Admin Dashboard
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSignOut()}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[var(--radius-button)] border border-[color:var(--border-glass)]/60 bg-[rgba(41,7,71,0.4)] px-5 py-2.5 text-sm font-medium text-[color:var(--text-silver-white)] hover:text-[color:var(--text-pure-white)] hover:border-[color:var(--glow-soft-violet)]"
+            >
+              <FiLogOut className="h-4 w-4" aria-hidden="true" />
+              Sign Out &amp; Use Another Account
+            </button>
+            <button
+              type="button"
+              onClick={onNavigateHome}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/50 px-5 py-2.5 text-sm text-[color:var(--text-soft-silver)] transition-colors hover:text-[color:var(--text-pure-white)]"
+            >
+              <FiArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Back to Portfolio
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
