@@ -14,7 +14,10 @@ import "dotenv/config";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const projectRoot = __dirname;
+const projectRoot =
+  path.basename(__dirname) === "dist"
+    ? path.resolve(__dirname, "..")
+    : __dirname;
 
 const PORT = 3000;
 const HOST = "0.0.0.0";
@@ -580,10 +583,13 @@ async function startServer() {
     "/api/supabase/{*splat}",
     express.raw({ type: "*/*", limit: "12mb" }),
     async (req: Request, res: Response) => {
-      const supabaseBaseUrl = (process.env.VITE_SUPABASE_URL || "").replace(
-        /\/+$/,
+      const supabaseBaseUrl = (
+        process.env.SUPABASE_URL ||
+        process.env.VITE_SUPABASE_URL ||
         ""
-      );
+      )
+        .trim()
+        .replace(/\/+$/, "");
       if (!supabaseBaseUrl) {
         return res.status(503).json({ error: "Supabase URL is not configured." });
       }
@@ -613,12 +619,22 @@ async function startServer() {
           "x-client-info",
           "x-upsert",
           "cache-control",
+          "x-supabase-api-version",
         ];
         for (const headerName of allowedRequestHeaders) {
-          const val = req.headers[headerName];
+          const rawVal = req.headers[headerName];
+          const val = Array.isArray(rawVal) ? rawVal.join(", ") : rawVal;
           if (typeof val === "string" && val.length > 0) {
             forwardHeaders.set(headerName, val);
           }
+        }
+        const fallbackAnonKey = (
+          process.env.SUPABASE_ANON_KEY ||
+          process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+          ""
+        ).trim();
+        if (!forwardHeaders.has("apikey") && fallbackAnonKey) {
+          forwardHeaders.set("apikey", fallbackAnonKey);
         }
 
         const hasBody =
