@@ -275,7 +275,7 @@ export default function ProjectDetailsView({
                         {project.technologies.map((tech) => (
                           <li
                             key={tech}
-                            className="rounded-full border border-[color:var(--border-glass)]/40 bg-[var(--surface-pill)] px-3.5 py-1.5 text-xs sm:text-sm font-medium text-[color:var(--text-silver-white)]"
+                            className="rounded-full bg-[var(--surface-pill)] px-3.5 py-1.5 text-xs sm:text-sm font-medium text-[color:var(--text-silver-white)]"
                           >
                             {tech}
                           </li>

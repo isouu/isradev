@@ -119,7 +119,7 @@ function SkillCard({ group, labels }) {
           {displayedItems.map((item) => (
             <li
               key={item}
-              className="rounded-full border border-[color:var(--border-glass)]/40 bg-[var(--surface-pill)] px-3.5 py-1.5 text-xs sm:text-sm font-medium text-[color:var(--text-silver-white)] backdrop-blur-md transition-all duration-150 hover:border-[color:var(--glow-soft-violet)]/65 hover:bg-[var(--surface-pill-hover)] hover:text-[color:var(--text-pure-white)]"
+              className="rounded-full bg-[var(--surface-pill)] px-3.5 py-1.5 text-xs sm:text-sm font-medium text-[color:var(--text-silver-white)] backdrop-blur-md transition-all duration-150 hover:bg-[var(--surface-pill-hover)] hover:text-[color:var(--text-pure-white)]"
             >
               {item}
             </li>
@@ -151,7 +151,6 @@ function SkillCard({ group, labels }) {
 
 export default function Skills() {
   const { t } = usePreferences();
-  const [activeCategoryKey, setActiveCategoryKey] = useState("all");
   const [showAll, setShowAll] = useState(false);
   const [curatedGroups, setCuratedGroups] = useState([]);
   const [isLoadingSkills, setIsLoadingSkills] = useState(true);
@@ -222,30 +221,13 @@ export default function Skills() {
     };
   });
 
-  const filterOptions = [
-    { key: "all", label: t.skills.all },
-    ...localizedGroups.map((group) => ({
-      key: group.key,
-      label: group.category,
-    })),
-  ];
-
-  const selectedKey = filterOptions.some((opt) => opt.key === activeCategoryKey)
-    ? activeCategoryKey
-    : "all";
-
   const hasHiddenSkills =
     localizedGroups.length > INITIAL_GROUP_COUNT ||
     localizedGroups.some((group) => group.items.length > INITIAL_ITEM_COUNT);
 
-  const isCollapsedAll = selectedKey === "all" && !showAll;
-
-  const visibleGroups =
-    selectedKey === "all"
-      ? isCollapsedAll
-        ? localizedGroups.slice(0, INITIAL_GROUP_COUNT)
-        : localizedGroups
-      : localizedGroups.filter((group) => group.key === selectedKey);
+  const visibleGroups = showAll
+    ? localizedGroups
+    : localizedGroups.slice(0, INITIAL_GROUP_COUNT);
 
   const gridClassName =
     visibleGroups.length === 1
@@ -270,7 +252,7 @@ export default function Skills() {
         }}
       />
       <div className="relative mx-auto max-w-5xl md:max-w-3xl lg:max-w-5xl flex flex-col gap-10">
-        {/* Header + Filter Controls */}
+        {/* Header */}
         <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div className="flex flex-col gap-3 max-w-xl">
             <p className="text-xs font-semibold tracking-[0.22em] text-[color:var(--glow-pale-lavender)]">
@@ -295,44 +277,6 @@ export default function Skills() {
               {t.skills.unavailableNote}
             </p>
           )}
-
-          {isLoadingSkills ? (
-            <div
-              aria-hidden="true"
-              className="flex max-w-full items-center gap-2 overflow-x-auto pb-1 sm:pb-0 animate-pulse"
-            >
-              <div className="h-9 w-16 shrink-0 rounded-full bg-[var(--surface-skeleton-accent)]" />
-              <div className="h-9 w-24 shrink-0 rounded-full bg-[var(--surface-skeleton-base)]" />
-              <div className="h-9 w-24 shrink-0 rounded-full bg-[var(--surface-skeleton-base)]" />
-              <div className="h-9 w-24 shrink-0 rounded-full bg-[var(--surface-skeleton-base)]" />
-            </div>
-          ) : (
-            <div
-              role="tablist"
-              aria-label={t.skills.filterLabel}
-              className="flex max-w-full items-center gap-2 sm:gap-2.5 overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            >
-              {filterOptions.map((option) => {
-                const isActive = selectedKey === option.key;
-                return (
-                  <button
-                    key={option.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => setActiveCategoryKey(option.key)}
-                    className={`min-h-[38px] rounded-full px-4 py-1.5 text-xs sm:text-sm font-medium transition-all duration-200 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)] ${
-                      isActive
-                        ? "border border-[#9671B8]/75 bg-[#502477]/80 dark:bg-[#290747]/95 text-white shadow-[0_0_16px_rgba(150,113,184,0.22)]"
-                        : "border border-[#9671B8]/35 bg-transparent text-[color:var(--text-soft-silver)] hover:border-[#9671B8]/70 hover:bg-[#502477]/12 dark:hover:bg-[#290747]/45 hover:text-[color:var(--text-pure-white)]"
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
         </div>
 
         {/* Skills Grid */}
@@ -350,7 +294,7 @@ export default function Skills() {
               ))}
             </div>
 
-            {selectedKey === "all" && hasHiddenSkills && (
+            {hasHiddenSkills && (
               <div className="flex justify-center">
                 <button
                   type="button"
