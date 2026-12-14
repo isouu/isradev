@@ -37,11 +37,45 @@ export function PreferencesProvider({ children }) {
     LANGUAGES.find((item) => item.code === language) || LANGUAGES[0];
   const isRtl = langMeta.dir === "rtl";
 
+  const currentTranslations = TRANSLATIONS[langMeta.code] || TRANSLATIONS.en;
+
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = theme;
     root.lang = langMeta.code;
     root.dir = langMeta.dir;
+
+    if (currentTranslations.seo) {
+      const { title, description } = currentTranslations.seo;
+      document.title = title;
+
+      const setMetaContent = (selector, attr, name, content) => {
+        let el = document.head.querySelector(selector);
+        if (!el) {
+          el = document.createElement("meta");
+          el.setAttribute(attr, name);
+          document.head.appendChild(el);
+        }
+        el.setAttribute("content", content);
+      };
+
+      setMetaContent('meta[name="description"]', "name", "description", description);
+      setMetaContent('meta[property="og:title"]', "property", "og:title", title);
+      setMetaContent('meta[property="og:description"]', "property", "og:description", description);
+      setMetaContent('meta[name="twitter:title"]', "name", "twitter:title", title);
+      setMetaContent('meta[name="twitter:description"]', "name", "twitter:description", description);
+
+      const currentUrl = `${window.location.origin}${window.location.pathname}`;
+      setMetaContent('meta[property="og:url"]', "property", "og:url", currentUrl);
+
+      let canonical = document.head.querySelector('link[rel="canonical"]');
+      if (!canonical) {
+        canonical = document.createElement("link");
+        canonical.setAttribute("rel", "canonical");
+        document.head.appendChild(canonical);
+      }
+      canonical.setAttribute("href", currentUrl);
+    }
 
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, theme);
@@ -49,7 +83,7 @@ export function PreferencesProvider({ children }) {
     } catch {
       // Ignore storage failures in restricted contexts.
     }
-  }, [theme, langMeta]);
+  }, [theme, langMeta, currentTranslations]);
 
   function toggleTheme() {
     setTheme((prev) => (prev === "dark" ? "light" : "dark"));

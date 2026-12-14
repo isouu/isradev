@@ -6,6 +6,11 @@ export const LANGUAGES = [
 
 export const TRANSLATIONS = {
   en: {
+    seo: {
+      title: "IsraDev – AI Engineering, Web & App Development",
+      description:
+        "Custom AI systems, LLM assistants, full-stack web platforms, and mobile apps engineered by IsraDev. Explore recent builds or get in touch to start a project.",
+    },
     nav: {
       home: "Home",
       projects: "Projects",
@@ -20,7 +25,7 @@ export const TRANSLATIONS = {
     },
     hero: {
       available: "Available for work",
-      roleTag: "AI Engineer · Developer & UI/UX Designer",
+      roleTag: "AI Engineer · Web & App Developer",
       headingLine1: "Where",
       headingLine2: "logic meets",
       headingLine3: "creativity.",
@@ -86,7 +91,7 @@ export const TRANSLATIONS = {
     about: {
       eyebrow: "ABOUT",
       title: "Turning ideas into smart, clean products.",
-      bio: "I'm Isra, an AI Engineer, developer, and UI/UX designer. I build web and mobile applications focused on clean design and reliable code.",
+      bio: "I'm Isra, an AI Engineer and Web & App Developer. I build web and mobile applications focused on clean design and reliable code.",
       pillars: [
         {
           title: "AI Engineering",
@@ -144,6 +149,11 @@ export const TRANSLATIONS = {
     },
   },
   fr: {
+    seo: {
+      title: "IsraDev – Ingénierie IA, Développement Web & Apps",
+      description:
+        "Systèmes d'IA, assistants LLM, plateformes web full-stack et applications mobiles conçus par IsraDev. Découvrez mes réalisations ou lancez votre projet.",
+    },
     nav: {
       home: "Accueil",
       projects: "Projets",
@@ -158,7 +168,7 @@ export const TRANSLATIONS = {
     },
     hero: {
       available: "Disponible pour travailler",
-      roleTag: "Ingénieure IA · Développeuse & Designer UI/UX",
+      roleTag: "Ingénieure IA · Développeuse Web & Applications",
       headingLine1: "Là où",
       headingLine2: "la logique",
       headingLine3: "devient créative.",
@@ -226,7 +236,7 @@ export const TRANSLATIONS = {
     about: {
       eyebrow: "À PROPOS",
       title: "Transformer les idées en produits intelligents et soignés.",
-      bio: "Je suis Isra, ingénieure IA, développeuse et designer UI/UX. Je conçois des applications web et mobiles axées sur un design épuré et un code fiable.",
+      bio: "Je suis Isra, ingénieure IA et développeuse Web & Applications. Je conçois des applications web et mobiles axées sur un design épuré et un code fiable.",
       pillars: [
         {
           title: "Ingénierie IA",
@@ -284,6 +294,11 @@ export const TRANSLATIONS = {
     },
   },
   ar: {
+    seo: {
+      title: "IsraDev – هندسة الذكاء الاصطناعي وتطوير الويب والتطبيقات",
+      description:
+        "تطوير أنظمة الذكاء الاصطناعي ومساعدات LLM ومنصات الويب وتطبيقات الموبايل مع IsraDev. استعرض أحدث المشاريع أو تواصل لبدء مشروعك.",
+    },
     nav: {
       home: "الرئيسية",
       projects: "المشاريع",
@@ -298,7 +313,7 @@ export const TRANSLATIONS = {
     },
     hero: {
       available: "متاح للعمل",
-      roleTag: "مهندسة ذكاء اصطناعي · مطورة ومصممة UI/UX",
+      roleTag: "مهندسة ذكاء اصطناعي · مطورة ويب وتطبيقات",
       headingLine1: "حيث",
       headingLine2: "يلتقي المنطق",
       headingLine3: "بالإبداع.",
@@ -364,7 +379,7 @@ export const TRANSLATIONS = {
     about: {
       eyebrow: "نبذة عني",
       title: "تحويل الأفكار إلى منتجات ذكية وأنيقة.",
-      bio: "أنا إسراء، مهندسة ذكاء اصطناعي ومطورة ومصممة واجهات وتجربة مستخدم. أبني تطبيقات ويب وموبايل تركز على التصميم النظيف والكود الموثوق.",
+      bio: "أنا إسراء، مهندسة ذكاء اصطناعي ومطورة ويب وتطبيقات. أبني تطبيقات ويب وموبايل تركز على التصميم النظيف والكود الموثوق.",
       pillars: [
         {
           title: "هندسة الذكاء الاصطناعي",
