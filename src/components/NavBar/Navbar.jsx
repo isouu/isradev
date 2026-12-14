@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { BsArrowUpRight } from "react-icons/bs";
-import { FiCheck, FiChevronDown, FiGlobe, FiMoon, FiSun } from "react-icons/fi";
+import { FiCheck, FiChevronDown, FiGlobe } from "react-icons/fi";
 import { usePreferences } from "../../context/usePreferences";
 import Logo from "../defaults/Logo";
 import MenuButton from "../defaults/MenuButton";
@@ -116,8 +116,7 @@ function LanguageDropdown({
 }
 
 export default function Navbar() {
-  const { theme, toggleTheme, language, setLanguage, languages, t } =
-    usePreferences();
+  const { language, setLanguage, languages, t } = usePreferences();
   const [open, setOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("home");
 
@@ -184,8 +183,6 @@ export default function Navbar() {
   }, []);
 
   const isContactActive = activeSection === "contact";
-  const themeLabel =
-    theme === "dark" ? t.nav.switchToLight : t.nav.switchToDark;
 
   return (
     <header className="fixed top-4 inset-x-4 z-50 mx-auto max-w-5xl">
@@ -219,21 +216,6 @@ export default function Navbar() {
               label={t.nav.languageLabel}
             />
 
-            {/* Theme Toggle */}
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={themeLabel}
-              title={themeLabel}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[color:var(--border-subtle-silver)]/45 bg-[var(--surface-control)] text-[color:var(--text-silver-white)] transition-colors hover:border-[color:var(--glow-soft-violet)] hover:text-[color:var(--text-pure-white)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)] shrink-0"
-            >
-              {theme === "dark" ? (
-                <FiSun className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <FiMoon className="h-4 w-4" aria-hidden="true" />
-              )}
-            </button>
-
             <a
               href="#contact"
               aria-current={isContactActive ? "location" : undefined}
@@ -258,19 +240,6 @@ export default function Navbar() {
               setLanguage={setLanguage}
               label={t.nav.languageLabel}
             />
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={themeLabel}
-              title={themeLabel}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[color:var(--border-subtle-silver)]/45 bg-[var(--surface-control)] text-[color:var(--text-silver-white)] transition-colors hover:border-[color:var(--glow-soft-violet)]"
-            >
-              {theme === "dark" ? (
-                <FiSun className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <FiMoon className="h-4 w-4" aria-hidden="true" />
-              )}
-            </button>
             <MenuButton
               className="flex"
               open={open}

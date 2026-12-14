@@ -12,14 +12,11 @@ import {
   FiX,
   FiShield,
   FiUser,
-  FiSun,
-  FiMoon,
   FiFolder,
   FiCpu,
   FiMail,
 } from "react-icons/fi";
 import { useAuth } from "../context/useAuth";
-import { usePreferences } from "../context/usePreferences";
 import ProjectImage from "../components/ProjectImage";
 import SkillsManager from "../components/admin/SkillsManager";
 import MessagesManager from "../components/admin/MessagesManager";
@@ -106,7 +103,6 @@ export default function AdminDashboard({
     signInWithPassword,
     signOut,
   } = useAuth();
-  const { theme, toggleTheme } = usePreferences();
   const isAdmin = Boolean(user);
   const adminEmail = user?.email ?? "";
   const [projectsState, setProjectsState] = useState({
@@ -559,14 +555,6 @@ export default function AdminDashboard({
               "radial-gradient(circle, var(--glow-soft-violet), transparent 70%)",
           }}
         />
-        <button
-          type="button"
-          onClick={toggleTheme}
-          aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-          className="absolute right-5 top-5 inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-button)] border border-[color:var(--border-glass)]/55 bg-[var(--surface-control)] text-[color:var(--text-silver-white)] transition-colors hover:border-[color:var(--glow-soft-violet)]"
-        >
-          {theme === "dark" ? <FiSun className="h-4 w-4" aria-hidden="true" /> : <FiMoon className="h-4 w-4" aria-hidden="true" />}
-        </button>
         <div className="w-full max-w-md rounded-[24px] border border-[color:var(--border-glass)]/55 bg-[var(--surface-card-strong)] p-8 sm:p-10 backdrop-blur-[22px] shadow-[var(--shadow-card)] text-center">
           <div className="flex flex-col gap-3">
             <p className="text-xs font-semibold tracking-[0.22em] text-[color:var(--glow-pale-lavender)]">
@@ -628,14 +616,6 @@ export default function AdminDashboard({
               "radial-gradient(circle, var(--glow-soft-violet), transparent 70%)",
           }}
         />
-        <button
-          type="button"
-          onClick={toggleTheme}
-          aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-          className="absolute right-5 top-5 inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-button)] border border-[color:var(--border-glass)]/55 bg-[var(--surface-control)] text-[color:var(--text-silver-white)] transition-colors hover:border-[color:var(--glow-soft-violet)]"
-        >
-          {theme === "dark" ? <FiSun className="h-4 w-4" aria-hidden="true" /> : <FiMoon className="h-4 w-4" aria-hidden="true" />}
-        </button>
         <div className="w-full max-w-md rounded-[24px] border border-[color:var(--border-glass)]/55 bg-[var(--surface-card-strong)] p-8 sm:p-10 backdrop-blur-[22px] shadow-[var(--shadow-card)]">
           <div className="flex flex-col gap-3">
             <p className="text-xs font-semibold tracking-[0.22em] text-[color:var(--glow-pale-lavender)]">
@@ -816,19 +796,6 @@ export default function AdminDashboard({
             <span className="hidden md:inline-flex items-center rounded-full border border-[color:var(--border-subtle-silver)]/45 bg-[var(--surface-pill)] px-3 py-1 text-xs text-[color:var(--text-muted-silver)]">
               {adminEmail || "Admin"}
             </span>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-              className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/60 bg-[var(--surface-control)] text-[color:var(--text-soft-silver)] transition-colors hover:border-[color:var(--glow-soft-violet)] hover:text-[color:var(--text-pure-white)] shrink-0"
-            >
-              {theme === "dark" ? (
-                <FiSun className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <FiMoon className="h-4 w-4" aria-hidden="true" />
-              )}
-            </button>
             <button
               type="button"
               onClick={() => void handleSignOut()}

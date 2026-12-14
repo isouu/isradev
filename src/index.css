@@ -94,59 +94,6 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-:root[data-theme="light"] {
-  --bg-black-plum: #faf7ff;
-  --bg-deep-black-purple: #f2ebfc;
-  --bg-dark-purple: #ffffff;
-  --bg-midnight-aubergine: #ebe1fa;
-
-  --purple-dark-royal: rgba(167, 139, 250, 0.24);
-  --purple-deep-violet: #5e2d91;
-  --purple-muted: #e5d8f7;
-
-  --glow-smoky-lavender: #7c58a6;
-  --glow-soft-violet: #6d3fa0;
-  --glow-pale-lavender: #5b2e8e;
-  --glow-soft-silver: #4b3d5c;
-
-  --text-silver-white: #231438;
-  --text-soft-silver: #4a3a61;
-  --text-muted-silver: #6d5d82;
-  --text-pure-white: #140624;
-  --text-on-accent: #ffffff;
-  --gradient-text: linear-gradient(135deg, #3b1369, #6934a2, #8c5cc2);
-
-  --border-glass: #b89fd4;
-  --border-subtle-silver: #cbbce0;
-  --glass-dark: #ffffff;
-  --glass-purple: rgba(255, 255, 255, 0.78);
-
-  --surface-card: rgba(255, 255, 255, 0.84);
-  --surface-card-strong: rgba(255, 255, 255, 0.9);
-  --surface-control: rgba(246, 240, 255, 0.88);
-  --surface-pill: rgba(109, 63, 160, 0.08);
-  --surface-pill-hover: rgba(109, 63, 160, 0.16);
-  --surface-input: rgba(255, 255, 255, 0.92);
-  --surface-input-focus: #ffffff;
-  --surface-media: rgba(243, 236, 252, 0.9);
-  --surface-media-bar: rgba(255, 255, 255, 0.92);
-  --surface-badge: rgba(255, 255, 255, 0.88);
-  --surface-nav-btn: #5e2d91;
-  --surface-nav-btn-hover: #4c2279;
-  --surface-nav-btn-active: #3f1a68;
-  --surface-nav-link-active: rgba(109, 63, 160, 0.14);
-  --surface-nav-link-hover: rgba(109, 63, 160, 0.08);
-  --surface-skeleton-base: rgba(109, 63, 160, 0.1);
-  --surface-skeleton-accent: rgba(109, 63, 160, 0.18);
-  --contact-backdrop-scrim: radial-gradient(circle at 50% 45%, rgba(250, 247, 255, 0.78) 0%, rgba(242, 235, 252, 0.93) 78%);
-  --contact-fallback-bg: radial-gradient(ellipse 80% 60% at 20% 25%, rgba(216, 198, 246, 0.7), transparent 65%), radial-gradient(ellipse 75% 65% at 85% 75%, rgba(232, 218, 252, 0.75), transparent 65%), linear-gradient(180deg, #faf7ff 0%, #f2ebfc 50%, #faf7ff 100%);
-
-  --gradient-primary: linear-gradient(135deg, #4b1d7d, #6d3fa0, #8a5bc4);
-  --shadow-glow: 0 0 24px rgba(109, 63, 160, 0.18);
-  --shadow-card: 0 14px 36px -12px rgba(45, 16, 84, 0.14);
-  color-scheme: light;
-}
-
 :root[dir="rtl"] {
   --font-heading: 'Cairo', 'Space Grotesk', system-ui, sans-serif;
   --font-body: 'Cairo', 'Inter', system-ui, sans-serif;
@@ -294,17 +241,13 @@ html {
   inset: 0;
   padding: 2px;
   border-radius: inherit;
-  background: conic-gradient(from var(--angle), #290747, #290747, #6f5a81, #a7a2ab, #290747);
+  background: conic-gradient(from var(--angle), rgba(150, 113, 184, 0.25), rgba(150, 113, 184, 0.25), #bba3d0, #ffffff, rgba(150, 113, 184, 0.25));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
   animation: spin-ring 4s linear infinite;
   pointer-events: none;
-}
-
-:root[data-theme="light"] .ring-button::before {
-  background: conic-gradient(from var(--angle), #cbbce0, #cbbce0, #7c58a6, #5e2d91, #cbbce0);
 }
 
 @media (prefers-reduced-motion: reduce) {
