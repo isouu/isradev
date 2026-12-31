@@ -536,7 +536,7 @@ export default function AdminDashboard({
     return matchesStatus && matchesNumber && matchesQuery;
   });
 
-  if (authLoading) {
+  if (authLoading && !user) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--bg-black-plum)] px-5 text-sm text-[color:var(--text-soft-silver)]">
         Checking administrator session...
@@ -1452,7 +1452,7 @@ export default function AdminDashboard({
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="min-h-[42px] rounded-[var(--radius-button)] bg-[image:var(--gradient-primary)] px-6 py-2 text-sm font-medium text-[color:var(--text-on-accent)] disabled:opacity-60"
+                  className="inline-flex min-h-[42px] items-center justify-center rounded-[var(--radius-button)] border border-[#9671B8]/70 bg-[#5e2d91] dark:bg-[#6d3fa0] px-6 py-2 text-sm font-medium text-white shadow-[0_8px_22px_-6px_rgba(150,113,184,0.45)] transition-all duration-200 hover:bg-[#4c2279] dark:hover:bg-[#7c4bb3] hover:border-[#bba3d0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isSaving ? "Saving..." : editingId ? "Save Changes" : "Create Project"}
                 </button>

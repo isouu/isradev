@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AuthContext } from "./AuthContext.js";
 import { supabase, supabaseConfigError } from "../lib/supabaseClient";
 import { clearAuthTokens } from "../lib/authStorage.js";
@@ -56,6 +56,11 @@ export function AuthProvider({ children }) {
   const [authError, setAuthError] = useState(supabaseConfigError ?? "");
   const [sessionExpired, setSessionExpired] = useState(false);
 
+  const verifiedUserIdRef = useRef(null);
+  const isSigningInRef = useRef(false);
+  const isSigningOutRef = useRef(false);
+  const verificationPromiseRef = useRef(null);
+
   useEffect(() => {
     if (!supabase) {
       return undefined;
@@ -64,17 +69,36 @@ export function AuthProvider({ children }) {
     let active = true;
     let authChangeVersion = 0;
 
-    async function verifyCurrentUser(version) {
+    async function verifyCurrentUser(version, sessionUserId) {
       if (!active || version !== authChangeVersion) {
         return;
       }
 
+      if (verificationPromiseRef.current) {
+        if (verificationPromiseRef.current.userId === sessionUserId) {
+          return;
+        }
+        try {
+          await verificationPromiseRef.current.promise;
+        } catch {
+          // Handled by previous verification call
+        }
+        if (!active || version !== authChangeVersion) {
+          return;
+        }
+      }
+
+      const task = getVerifiedAdminUser(supabase);
+      const entry = { userId: sessionUserId, promise: task };
+      verificationPromiseRef.current = entry;
+
       try {
-        const verifiedUser = await getVerifiedAdminUser(supabase);
+        const verifiedUser = await task;
         if (!active || version !== authChangeVersion) {
           return;
         }
 
+        verifiedUserIdRef.current = verifiedUser.id;
         setUser(verifiedUser);
         setAuthError("");
         setSessionExpired(false);
@@ -83,6 +107,7 @@ export function AuthProvider({ children }) {
           return;
         }
 
+        verifiedUserIdRef.current = null;
         setUser(null);
         if (isSessionExpiredError(error)) {
           setSessionExpired(true);
@@ -105,6 +130,9 @@ export function AuthProvider({ children }) {
           setAuthError(getErrorMessage(error));
         }
       } finally {
+        if (verificationPromiseRef.current === entry) {
+          verificationPromiseRef.current = null;
+        }
         if (active && version === authChangeVersion) {
           setLoading(false);
         }
@@ -113,17 +141,61 @@ export function AuthProvider({ children }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      const version = ++authChangeVersion;
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (!session) {
+        const hadVerifiedSession = Boolean(verifiedUserIdRef.current);
+        verifiedUserIdRef.current = null;
+        ++authChangeVersion;
         setUser(null);
+        if (
+          event === "SIGNED_OUT" &&
+          hadVerifiedSession &&
+          !isSigningOutRef.current
+        ) {
+          setSessionExpired(true);
+          setAuthError(SESSION_EXPIRED_MESSAGE);
+        }
         setLoading(false);
         return;
       }
 
-      setLoading(true);
+      const sessionUserId = session.user?.id ?? null;
+
+      // Avoid interrupting or re-verifying when the same verified session refreshes or regains focus
+      if (
+        sessionUserId &&
+        verifiedUserIdRef.current === sessionUserId &&
+        (event === "TOKEN_REFRESHED" ||
+          event === "SIGNED_IN" ||
+          event === "INITIAL_SESSION" ||
+          event === "USER_UPDATED")
+      ) {
+        if (event === "USER_UPDATED" && session.user) {
+          setUser(session.user);
+        }
+        setLoading(false);
+        return;
+      }
+
+      // signInWithPassword handles its own verification without triggering the full-page session screen
+      if (isSigningInRef.current && event === "SIGNED_IN") {
+        return;
+      }
+
+      // Skip duplicate verification events for the same user while verification is already in flight
+      if (
+        sessionUserId &&
+        verificationPromiseRef.current?.userId === sessionUserId
+      ) {
+        return;
+      }
+
+      const version = ++authChangeVersion;
+      if (!verifiedUserIdRef.current) {
+        setLoading(true);
+      }
       setTimeout(() => {
-        void verifyCurrentUser(version);
+        void verifyCurrentUser(version, sessionUserId);
       }, 0);
     });
 
@@ -133,22 +205,26 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  async function refreshUser() {
+  async function refreshUser({ showLoading = false } = {}) {
     if (!supabase) {
       const error = new Error(supabaseConfigError);
       setAuthError(error.message);
       throw error;
     }
 
-    setLoading(true);
+    if (showLoading && !verifiedUserIdRef.current) {
+      setLoading(true);
+    }
     try {
       const verifiedUser = await getVerifiedAdminUser(supabase);
 
+      verifiedUserIdRef.current = verifiedUser.id;
       setUser(verifiedUser);
       setAuthError("");
       setSessionExpired(false);
       return verifiedUser;
     } catch (error) {
+      verifiedUserIdRef.current = null;
       setUser(null);
       setAuthError(
         isSessionExpiredError(error)
@@ -169,7 +245,7 @@ export function AuthProvider({ children }) {
       throw error;
     }
 
-    setLoading(true);
+    isSigningInRef.current = true;
     setAuthError("");
     setSessionExpired(false);
     try {
@@ -181,18 +257,20 @@ export function AuthProvider({ children }) {
         throw error;
       }
 
-      return await refreshUser();
+      return await refreshUser({ showLoading: false });
     } catch (error) {
+      verifiedUserIdRef.current = null;
       setUser(null);
       setAuthError(getErrorMessage(error));
       throw error;
     } finally {
+      isSigningInRef.current = false;
       setLoading(false);
     }
   }
 
   async function signOut() {
-    setLoading(true);
+    isSigningOutRef.current = true;
     try {
       if (supabase) {
         await supabase.auth.signOut().catch((err) => {
@@ -200,15 +278,18 @@ export function AuthProvider({ children }) {
         });
       }
       clearAuthTokens();
+      verifiedUserIdRef.current = null;
       setUser(null);
       setAuthError("");
       setSessionExpired(false);
     } catch (error) {
       clearAuthTokens();
+      verifiedUserIdRef.current = null;
       setUser(null);
       setAuthError(getErrorMessage(error));
       throw error;
     } finally {
+      isSigningOutRef.current = false;
       setLoading(false);
     }
   }

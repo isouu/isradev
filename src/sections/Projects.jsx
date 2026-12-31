@@ -38,7 +38,7 @@ function isSafeMediaSrc(url) {
   );
 }
 
-function ProjectCard({ project, onSelectProject }) {
+function ProjectCard({ project, onSelectProject, viewDetailsLabel }) {
   const [imageFailed, setImageFailed] = useState(false);
   const displaySrc =
     project.imageUrl ||
@@ -49,60 +49,88 @@ function ProjectCard({ project, onSelectProject }) {
   const detailsHref = project?.id
     ? `/projects/${encodeURIComponent(project.id)}`
     : "#projects";
+  const topTechnologies = Array.isArray(project.technologies)
+    ? project.technologies
+        .map((item) => (typeof item === "string" ? item.trim() : ""))
+        .filter(Boolean)
+        .slice(0, 3)
+    : [];
+
+  function handleOpenDetails(event) {
+    event.preventDefault();
+    onSelectProject?.(project);
+  }
 
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-[20px] border border-[#9671B8]/40 dark:border-[#9671B8]/40 bg-white/95 dark:bg-gradient-to-br dark:from-[#290747]/50 dark:via-[#140522]/92 dark:to-[#08020F]/98 backdrop-blur-xl shadow-[0_12px_32px_-12px_rgba(41,7,71,0.18)] dark:shadow-[0_14px_36px_-12px_rgba(80,36,119,0.45)] transition-all duration-300 ease-out hover:-translate-y-1 hover:border-[#9671B8]/85 hover:shadow-[0_18px_40px_-10px_rgba(109,63,160,0.3)] dark:hover:shadow-[0_0_34px_rgba(150,113,184,0.32)]">
-      {/* Top subtle luminous rim with subtle blue touch */}
+    <article className="group relative flex h-full w-full flex-col overflow-hidden rounded-[20px] border border-[color:var(--border-subtle-silver)]/45 dark:border-[color:var(--border-glass)]/40 bg-white/95 dark:bg-gradient-to-b dark:from-[#290747]/38 dark:via-[#140522]/88 dark:to-[#090212]/96 backdrop-blur-xl shadow-[0_14px_34px_-14px_rgba(41,7,71,0.18)] dark:shadow-[0_16px_38px_-14px_rgba(0,0,0,0.68)] transition-[transform,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1.5 hover:border-[color:var(--glow-soft-violet)]/80 hover:shadow-[0_20px_44px_-12px_rgba(109,63,160,0.28)] dark:hover:shadow-[0_22px_46px_-12px_rgba(0,0,0,0.78),0_0_28px_-4px_rgba(150,113,184,0.28)] motion-reduce:hover:translate-y-0">
+      {/* Top subtle luminous rim */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-8 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-sky-400/70 to-transparent opacity-70"
+        className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[var(--glow-pale-lavender)]/55 to-transparent opacity-60 transition-opacity duration-300 group-hover:opacity-100"
       />
 
-      {hasImage ? (
-        <div className="p-3 pb-0">
-          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[14px] border border-[#9671B8]/25 bg-[#08020F]">
-            <ProjectImage
-              imageUrl={displaySrc}
-              fallbackSrc={PROSCAN_FALLBACK_IMAGE}
-              alt={project.title}
-              onError={() => setImageFailed(true)}
-              className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-105"
-            />
-            {/* Subtle purple overlay */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08020F]/75 via-[#290747]/25 to-[#502477]/10"
-            />
-          </div>
-        </div>
-      ) : (
-        <div className="p-3 pb-0">
-          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[14px] border border-[#9671B8]/30 bg-gradient-to-br from-[#1f0b4d]/90 via-[#140522]/95 to-[#08020F] flex flex-col items-center justify-center p-6 text-center shadow-inner">
-            <div
-              aria-hidden="true"
-              className="absolute -top-12 -right-12 h-36 w-36 rounded-full bg-[#9671B8]/20 blur-2xl"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute -bottom-12 -left-12 h-36 w-36 rounded-full bg-[#502477]/25 blur-2xl"
-            />
-            <div className="relative z-10 flex h-14 w-14 items-center justify-center rounded-2xl border border-[#9671B8]/40 bg-[#290747]/60 text-[#bba3d0] shadow-lg backdrop-blur-md mb-3 transition-transform duration-300 group-hover:scale-110">
-              <Code2 className="h-7 w-7" aria-hidden="true" />
+      <div className="p-3 pb-0">
+        <a
+          href={detailsHref}
+          onClick={handleOpenDetails}
+          tabIndex={-1}
+          aria-hidden="true"
+          className="block rounded-[12px] focus:outline-none"
+        >
+          {hasImage ? (
+            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[12px] border border-[color:var(--border-glass)]/30 bg-[#08020F] ring-1 ring-inset ring-white/5">
+              <ProjectImage
+                imageUrl={displaySrc}
+                fallbackSrc={PROSCAN_FALLBACK_IMAGE}
+                alt={project.title}
+                onError={() => setImageFailed(true)}
+                className="h-full w-full object-cover object-center transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04] motion-reduce:group-hover:scale-100"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08020F]/75 via-[#140522]/15 to-transparent opacity-90 transition-opacity duration-300 group-hover:opacity-75"
+              />
             </div>
-            <span className="relative z-10 text-xs font-semibold uppercase tracking-[0.2em] text-[#bba3d0]">
-              {project.discipline || "Project Preview"}
-            </span>
-            <p className="relative z-10 mt-1 max-w-[240px] truncate text-sm font-bold text-white">
-              {project.title}
-            </p>
-          </div>
-        </div>
-      )}
+          ) : (
+            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[12px] border border-[color:var(--border-glass)]/30 bg-gradient-to-br from-[#1f0b4d]/90 via-[#140522]/95 to-[#08020F] flex flex-col items-center justify-center p-6 text-center shadow-inner">
+              <div
+                aria-hidden="true"
+                className="absolute -top-12 -right-12 h-36 w-36 rounded-full bg-[#9671B8]/20 blur-2xl"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute -bottom-12 -left-12 h-36 w-36 rounded-full bg-[#502477]/25 blur-2xl"
+              />
+              <div className="relative z-10 flex h-12 w-12 items-center justify-center rounded-[10px] border border-[#9671B8]/40 bg-[#290747]/65 text-[#bba3d0] shadow-lg backdrop-blur-md mb-2.5 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105 motion-reduce:group-hover:scale-100">
+                <Code2 className="h-6 w-6" aria-hidden="true" />
+              </div>
+              <span className="relative z-10 text-xs font-medium tracking-[0.06em] text-[#bba3d0]">
+                {project.discipline || "Project Preview"}
+              </span>
+              <p className="relative z-10 mt-1 max-w-[240px] truncate text-sm font-semibold text-white">
+                {project.title}
+              </p>
+            </div>
+          )}
+        </a>
+      </div>
 
       <div className="flex flex-1 flex-col justify-between gap-5 p-5 sm:p-6">
-        <div className="flex flex-col gap-2.5">
-          <h3 className="text-lg sm:text-xl font-bold leading-snug tracking-tight text-[color:var(--text-pure-white)] transition-colors duration-200 group-hover:text-white">
-            {project.title}
+        <div className="flex flex-col gap-2">
+          {project.discipline && (
+            <p className="truncate text-xs font-medium tracking-[0.03em] text-[color:var(--glow-pale-lavender)]">
+              {project.discipline}
+            </p>
+          )}
+
+          <h3 className="text-lg sm:text-[1.18rem] font-semibold leading-snug tracking-tight text-[color:var(--text-pure-white)] [text-wrap:balance]">
+            <a
+              href={detailsHref}
+              onClick={handleOpenDetails}
+              className="line-clamp-2 transition-colors duration-200 hover:text-[color:var(--glow-pale-lavender)] group-hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)] rounded-sm"
+            >
+              {project.title}
+            </a>
           </h3>
 
           {project.description && (
@@ -112,21 +140,26 @@ function ProjectCard({ project, onSelectProject }) {
           )}
         </div>
 
-        <div className="flex items-center justify-end border-t border-[color:var(--border-subtle-silver)]/20 pt-3.5">
-          <a
-            href={detailsHref}
-            onClick={(event) => {
-              event.preventDefault();
-              onSelectProject?.(project);
-            }}
-            className="group/link inline-flex items-center gap-1.5 rounded-full border border-[#9671B8]/60 bg-transparent px-4 py-1.5 text-xs sm:text-sm font-medium text-[color:var(--text-silver-white)] transition-all duration-200 hover:border-[#9671B8] hover:bg-[#502477]/25 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)]"
-          >
-            <span>View Details</span>
-            <ArrowUpRight
-              className="h-4 w-4 transition-transform duration-200 group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5 rtl:rotate-180"
-              aria-hidden="true"
-            />
-          </a>
+        <div className="flex flex-col gap-4 mt-auto">
+          {topTechnologies.length > 0 && (
+            <p className="truncate text-xs text-[color:var(--text-muted-silver)]">
+              {topTechnologies.join(" · ")}
+            </p>
+          )}
+
+          <div className="flex items-center justify-end border-t border-[color:var(--border-subtle-silver)]/25 pt-4">
+            <a
+              href={detailsHref}
+              onClick={handleOpenDetails}
+              className="group/link inline-flex min-h-[38px] items-center gap-2 rounded-[var(--radius-button)] border border-[color:var(--border-glass)]/45 bg-[var(--surface-pill)] px-4 py-2 text-xs sm:text-sm font-medium text-[color:var(--text-silver-white)] transition-all duration-200 hover:border-[color:var(--glow-soft-violet)] hover:bg-[var(--surface-pill-hover)] hover:text-[color:var(--text-pure-white)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)] whitespace-nowrap shrink-0"
+            >
+              <span>{viewDetailsLabel}</span>
+              <ArrowUpRight
+                className="h-4 w-4 transition-transform duration-200 group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5 rtl:-scale-x-100"
+                aria-hidden="true"
+              />
+            </a>
+          </div>
         </div>
       </div>
     </article>
@@ -333,7 +366,7 @@ export default function Projects({ onSelectProject }) {
             id="projects-heading"
             className="bg-[image:var(--gradient-text)] bg-clip-text text-transparent [text-wrap:balance]"
           >
-            My Work
+            {t.projects.title}
           </h2>
           <p className="text-[15px] text-[color:var(--text-soft-silver)]">
             {t.projects.subtitle}
@@ -350,8 +383,30 @@ export default function Projects({ onSelectProject }) {
         )}
 
         {isLoadingProjects && projects.length === 0 ? (
-          <div className="py-8 text-sm text-[color:var(--text-muted-silver)]">
-            {t.projects.loading}
+          <div
+            role="status"
+            aria-label={t.projects.loading}
+            className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
+          >
+            <span className="sr-only">{t.projects.loading}</span>
+            {[1, 2, 3].map((card) => (
+              <div
+                key={card}
+                aria-hidden="true"
+                className="flex flex-col overflow-hidden rounded-[20px] border border-[color:var(--border-subtle-silver)]/35 bg-[var(--surface-card)] p-3 animate-pulse"
+              >
+                <div className="aspect-[16/10] w-full rounded-[12px] bg-[var(--surface-skeleton-accent)]" />
+                <div className="flex flex-col gap-3 p-3 pt-5">
+                  <div className="h-3 w-24 rounded-full bg-[var(--surface-skeleton-base)]" />
+                  <div className="h-5 w-4/5 rounded-lg bg-[var(--surface-skeleton-accent)]" />
+                  <div className="h-3.5 w-full rounded-full bg-[var(--surface-skeleton-base)]" />
+                  <div className="h-3.5 w-2/3 rounded-full bg-[var(--surface-skeleton-base)]" />
+                  <div className="mt-2 flex justify-end border-t border-[color:var(--border-subtle-silver)]/20 pt-4">
+                    <div className="h-9 w-28 rounded-[var(--radius-button)] bg-[var(--surface-skeleton-accent)]" />
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         ) : projects.length === 0 ? (
           <div className="rounded-[20px] border border-[color:var(--border-subtle-silver)]/45 bg-[var(--surface-card)] p-8 text-sm text-[color:var(--text-soft-silver)] backdrop-blur-md">
@@ -378,10 +433,10 @@ export default function Projects({ onSelectProject }) {
                     type="button"
                     onClick={handlePrev}
                     aria-label={t.projects.prevSlide}
-                    className="absolute -start-4 sm:-start-6 top-1/2 -translate-y-1/2 z-20 inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/30 bg-[#140522]/90 text-white shadow-[0_0_20px_rgba(150,113,184,0.35)] backdrop-blur-md transition-all duration-200 hover:scale-110 hover:border-white hover:bg-[#290747] hover:shadow-[0_0_28px_rgba(255,255,255,0.6)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                    className="absolute -start-4 sm:-start-6 top-1/2 -translate-y-1/2 z-20 inline-flex h-11 w-11 items-center justify-center rounded-full border border-[color:var(--border-glass)]/60 bg-[#140522]/90 text-[color:var(--text-silver-white)] shadow-[var(--shadow-card)] backdrop-blur-md transition-all duration-200 hover:scale-105 hover:border-[color:var(--glow-soft-violet)] hover:bg-[#290747] hover:text-white hover:shadow-[var(--shadow-glow)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   >
                     <ChevronLeft
-                      className="h-6 w-6 rtl:rotate-180"
+                      className="h-5 w-5 rtl:rotate-180"
                       aria-hidden="true"
                     />
                   </button>
@@ -389,10 +444,10 @@ export default function Projects({ onSelectProject }) {
                     type="button"
                     onClick={handleNext}
                     aria-label={t.projects.nextSlide}
-                    className="absolute -end-4 sm:-end-6 top-1/2 -translate-y-1/2 z-20 inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/30 bg-[#140522]/90 text-white shadow-[0_0_20px_rgba(150,113,184,0.35)] backdrop-blur-md transition-all duration-200 hover:scale-110 hover:border-white hover:bg-[#290747] hover:shadow-[0_0_28px_rgba(255,255,255,0.6)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                    className="absolute -end-4 sm:-end-6 top-1/2 -translate-y-1/2 z-20 inline-flex h-11 w-11 items-center justify-center rounded-full border border-[color:var(--border-glass)]/60 bg-[#140522]/90 text-[color:var(--text-silver-white)] shadow-[var(--shadow-card)] backdrop-blur-md transition-all duration-200 hover:scale-105 hover:border-[color:var(--glow-soft-violet)] hover:bg-[#290747] hover:text-white hover:shadow-[var(--shadow-glow)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   >
                     <ChevronRight
-                      className="h-6 w-6 rtl:rotate-180"
+                      className="h-5 w-5 rtl:rotate-180"
                       aria-hidden="true"
                     />
                   </button>
@@ -403,7 +458,7 @@ export default function Projects({ onSelectProject }) {
                 ref={trackRef}
                 role="region"
                 aria-roledescription="carousel"
-                aria-label="My Work"
+                aria-label={t.projects.title}
                 tabIndex={0}
                 onKeyDown={handleKeyDown}
                 onMouseDown={handleMouseDown}
@@ -415,7 +470,7 @@ export default function Projects({ onSelectProject }) {
                 }`}
               >
                 <div
-                  className={`-mx-3 flex transition-transform duration-500 ease-out motion-reduce:transition-none ${
+                  className={`-mx-3 flex items-stretch transition-transform duration-500 ease-out motion-reduce:transition-none ${
                     isSingleProject ? "lg:justify-center" : ""
                   }`}
                   style={{
@@ -435,11 +490,12 @@ export default function Projects({ onSelectProject }) {
                         isSingleProject
                           ? "w-full max-w-md mx-auto"
                           : "w-full md:w-1/2 lg:w-1/3"
-                      } shrink-0 px-3`}
+                      } flex shrink-0 px-3`}
                     >
                       <ProjectCard
                         project={project}
                         onSelectProject={onSelectProject}
+                        viewDetailsLabel={t.projects.viewDetails}
                       />
                     </div>
                   ))}

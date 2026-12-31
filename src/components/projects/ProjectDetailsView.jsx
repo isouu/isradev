@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Check, Code2, ExternalLink } from "lucide-react";
+import { usePreferences } from "../../context/usePreferences";
 import ProjectImage from "../ProjectImage";
 import { listPublishedProjects } from "../../lib/projectRepository";
 import {
@@ -23,6 +24,7 @@ export default function ProjectDetailsView({
   initialProject = null,
   onBackToWork,
 }) {
+  const { t } = usePreferences();
   const showcaseMatch = findShowcaseProjectById(projectId);
   const hasInitialMatch = Boolean(
     (initialProject && initialProject.id === projectId) || showcaseMatch
@@ -122,7 +124,7 @@ export default function ProjectDetailsView({
             className="inline-flex min-h-[42px] items-center gap-2 rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/55 bg-[var(--surface-control)] px-4 py-2 text-sm font-medium text-[color:var(--text-silver-white)] transition-colors duration-200 hover:border-[color:var(--glow-soft-violet)] hover:text-[color:var(--text-pure-white)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)]"
           >
             <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
-            <span>Back to My Work</span>
+            <span>{t.projects.backToWork}</span>
           </button>
         </div>
 
@@ -147,7 +149,7 @@ export default function ProjectDetailsView({
               className="mt-2 inline-flex min-h-[42px] items-center gap-2 rounded-[var(--radius-button)] border border-[color:var(--border-glass)]/55 bg-[var(--surface-nav-btn)] px-5 py-2.5 text-sm font-medium text-[color:var(--text-on-accent)] transition-colors hover:bg-[var(--surface-nav-btn-hover)]"
             >
               <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
-              <span>Back to My Work</span>
+              <span>{t.projects.backToWork}</span>
             </button>
           </div>
         ) : (

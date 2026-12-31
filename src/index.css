@@ -58,7 +58,7 @@
   --contact-fallback-bg: radial-gradient(ellipse 80% 60% at 20% 25%, rgba(15, 32, 67, 0.85), transparent 65%), radial-gradient(ellipse 75% 65% at 85% 75%, rgba(31, 11, 77, 0.8), transparent 65%), linear-gradient(180deg, #08020f 0%, #0d1224 50%, #08020f 100%);
 
   /* ===== Gradients ===== */
-  --gradient-primary: linear-gradient(135deg, #1b0730, #251d5c, #6366F1);
+  --gradient-primary: linear-gradient(135deg, #4c1d7d, #5e2d91, #7c4bb3);
   --gradient-dark-bg: linear-gradient(180deg, #08020f, #0d1326, #140522);
   --gradient-silver: linear-gradient(135deg, #96919f, #e6e3eb, #ffffff);
 
