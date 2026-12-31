@@ -123,7 +123,7 @@ function ProjectCard({
   }
 
   return (
-    <article className="group relative flex h-full w-full flex-col overflow-hidden rounded-[20px] border border-[color:var(--border-glass)]/40 bg-gradient-to-b from-[#290747]/38 via-[#140522]/88 to-[#090212]/96 backdrop-blur-xl shadow-[0_16px_38px_-14px_rgba(0,0,0,0.68)] transition-[transform,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1.5 hover:border-[color:var(--glow-soft-violet)]/80 hover:shadow-[0_22px_46px_-12px_rgba(0,0,0,0.78),0_0_28px_-4px_rgba(150,113,184,0.28)] motion-reduce:hover:translate-y-0">
+    <article className="group relative flex h-full w-full flex-col overflow-hidden rounded-[20px] border border-white/10 bg-[var(--surface-card)] backdrop-blur-xl shadow-[0_16px_38px_-14px_rgba(0,0,0,0.68)] transition-[transform,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1.5 hover:border-[color:var(--glow-soft-violet)]/80 hover:shadow-[0_22px_46px_-12px_rgba(0,0,0,0.78),0_0_28px_-4px_rgba(150,113,184,0.22)] motion-reduce:hover:translate-y-0">
       {/* Top subtle luminous rim */}
       <div
         aria-hidden="true"
@@ -354,31 +354,32 @@ export default function Projects({ onSelectProject }) {
   }, []);
 
   const categoryOptions = useMemo(() => {
-    const discovered = new Set();
+    const counts = new Map();
     for (const project of projects) {
       for (const cat of getProjectCategories(project)) {
-        discovered.add(cat);
+        counts.set(cat, (counts.get(cat) || 0) + 1);
       }
     }
 
     const ordered = [];
     for (const key of CANONICAL_CATEGORY_ORDER) {
-      if (discovered.has(key)) {
+      if (counts.has(key)) {
         ordered.push({
           key,
           label: t.projects.filterCategories[key],
+          count: counts.get(key),
         });
       }
     }
-    for (const key of discovered) {
+    for (const [key, count] of counts.entries()) {
       if (key.startsWith("custom:")) {
         const rawLabel = key.slice("custom:".length);
-        ordered.push({ key, label: rawLabel });
+        ordered.push({ key, label: rawLabel, count });
       }
     }
 
     return [
-      { key: "all", label: t.projects.filterCategories.all },
+      { key: "all", label: t.projects.filterCategories.all, count: projects.length },
       ...ordered,
     ];
   }, [projects, t.projects.filterCategories]);
@@ -513,7 +514,7 @@ export default function Projects({ onSelectProject }) {
             </p>
             <h2
               id="projects-heading"
-              className="bg-[image:var(--gradient-text)] bg-clip-text text-transparent [text-wrap:balance]"
+              className="text-[color:var(--text-pure-white)] [text-wrap:balance]"
             >
               {t.projects.title}
             </h2>
@@ -526,7 +527,7 @@ export default function Projects({ onSelectProject }) {
             <div
               role="tablist"
               aria-label={t.projects.filterLabel}
-              className="flex flex-wrap items-center gap-1.5 self-start md:self-end rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/45 bg-[var(--surface-control)] p-1.5"
+              className="flex flex-wrap items-center gap-1.5 self-start md:self-end rounded-[var(--radius-button)] border border-white/10 bg-[var(--surface-control)] p-1.5"
             >
               {categoryOptions.map((category) => {
                 const isActive = activeCategory === category.key;
@@ -540,13 +541,22 @@ export default function Projects({ onSelectProject }) {
                       setSelectedCategory(category.key);
                       setActiveIndex(0);
                     }}
-                    className={`min-h-[36px] rounded-[8px] px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors duration-200 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)] ${
+                    className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-[8px] px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors duration-200 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)] ${
                       isActive
                         ? "bg-[image:var(--gradient-primary)] text-[color:var(--text-on-accent)] shadow-sm"
                         : "text-[color:var(--text-soft-silver)] hover:bg-[var(--surface-pill)] hover:text-[color:var(--text-pure-white)]"
                     }`}
                   >
-                    {category.label}
+                    <span>{category.label}</span>
+                    <span
+                      className={`text-[11px] tabular-nums ${
+                        isActive
+                          ? "text-white/80"
+                          : "text-[color:var(--text-muted-silver)]"
+                      }`}
+                    >
+                      {category.count}
+                    </span>
                   </button>
                 );
               })}
@@ -596,6 +606,28 @@ export default function Projects({ onSelectProject }) {
         ) : filteredProjects.length === 0 ? (
           <div className="rounded-[20px] border border-[color:var(--border-subtle-silver)]/45 bg-[var(--surface-card)] p-8 text-sm text-[color:var(--text-soft-silver)] backdrop-blur-md">
             {t.projects.emptyCategory}
+          </div>
+        ) : filteredProjects.length <= 3 ? (
+          <div
+            className={
+              filteredProjects.length === 1
+                ? "grid grid-cols-1 gap-6 max-w-md mx-auto w-full"
+                : filteredProjects.length === 2
+                  ? "grid grid-cols-1 gap-6 md:grid-cols-2"
+                  : "grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
+            }
+          >
+            {filteredProjects.map((project) => (
+              <ProjectCard
+                key={project.id}
+                project={project}
+                onSelectProject={onSelectProject}
+                onOpenLightbox={(images, title) =>
+                  setLightboxState({ images, title })
+                }
+                labels={t.projects}
+              />
+            ))}
           </div>
         ) : (
           <div

@@ -3,64 +3,64 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
-  /* ===== Backgrounds (Dark Default) ===== */
-  --bg-black-plum: #08020f;
-  --bg-deep-black-purple: #140522;
-  --bg-dark-purple: #1C0830;
-  --bg-midnight-aubergine: #180830;
+  /* ===== Backgrounds (Obsidian Dark Default) ===== */
+  --bg-black-plum: #08060e;
+  --bg-deep-black-purple: #120d1d;
+  --bg-dark-purple: #181026;
+  --bg-midnight-aubergine: #151026;
 
   /* ===== Primary purples ===== */
   --purple-dark-royal: #22053c;
-  --purple-deep-violet: #1f0b4d;
+  --purple-deep-violet: #261052;
   --purple-muted: #291952;
 
   /* ===== Light and glow ===== */
-  --glow-smoky-lavender: #6c4d8b;
-  --glow-soft-violet: #9671b8;
-  --glow-pale-lavender: #bba3d0;
+  --glow-smoky-lavender: #725494;
+  --glow-soft-violet: #9d77c2;
+  --glow-pale-lavender: #c7b1de;
   --glow-soft-silver: #d7d6d9;
   --glow-subtle-navy: #1E3A8A;
   --accent-indigo: #6366F1;
 
   /* ===== Text ===== */
-  --text-silver-white: #e6e3eb;
-  --text-soft-silver: #c5c1cc;
-  --text-muted-silver: #96919f;
+  --text-silver-white: #eeeaf5;
+  --text-soft-silver: #cdc7d6;
+  --text-muted-silver: #a7a1b4;
   --text-pure-white: #ffffff;
   --text-on-accent: #ffffff;
-  --gradient-text: linear-gradient(135deg, #7e5eb8, #bba3d0, #e6e3eb);
+  --gradient-text: linear-gradient(135deg, #c4a7e7, #e6e3eb, #ffffff);
 
   /* ===== Borders and glass ===== */
-  --border-glass: #70518a;
-  --border-subtle-silver: #51465d;
-  --glass-dark: #1c0d2b;
-  --glass-purple: rgba(41, 7, 71, 0.35);
+  --border-glass: #735796;
+  --border-subtle-silver: #40394f;
+  --glass-dark: #14101f;
+  --glass-purple: rgba(16, 12, 24, 0.72);
 
   /* ===== Semantic Surfaces ===== */
-  --surface-card: rgba(28, 13, 43, 0.42);
-  --surface-card-strong: rgba(20, 5, 34, 0.56);
-  --surface-control: rgba(20, 5, 34, 0.55);
-  --surface-pill: rgba(41, 7, 71, 0.24);
-  --surface-pill-hover: rgba(80, 36, 119, 0.34);
-  --surface-input: rgba(8, 2, 15, 0.42);
-  --surface-input-focus: rgba(14, 5, 26, 0.68);
-  --surface-media: rgba(8, 2, 15, 0.68);
-  --surface-media-bar: rgba(20, 5, 34, 0.72);
-  --surface-badge: rgba(20, 5, 34, 0.65);
-  --surface-nav-btn: rgba(41, 7, 71, 0.42);
-  --surface-nav-btn-hover: rgba(80, 36, 119, 0.48);
-  --surface-nav-btn-active: rgba(110, 55, 160, 0.55);
+  --surface-card: rgba(19, 15, 29, 0.72);
+  --surface-card-strong: rgba(15, 11, 24, 0.88);
+  --surface-control: rgba(22, 17, 34, 0.82);
+  --surface-pill: rgba(255, 255, 255, 0.055);
+  --surface-pill-hover: rgba(150, 113, 184, 0.24);
+  --surface-input: rgba(11, 9, 18, 0.72);
+  --surface-input-focus: rgba(18, 14, 29, 0.92);
+  --surface-media: rgba(10, 8, 16, 0.78);
+  --surface-media-bar: rgba(18, 14, 28, 0.8);
+  --surface-badge: rgba(19, 15, 29, 0.78);
+  --surface-nav-btn: rgba(94, 45, 145, 0.34);
+  --surface-nav-btn-hover: rgba(124, 75, 179, 0.44);
+  --surface-nav-btn-active: rgba(124, 75, 179, 0.56);
   --surface-nav-link-active: rgba(150, 113, 184, 0.22);
   --surface-nav-link-hover: rgba(255, 255, 255, 0.06);
-  --surface-skeleton-base: rgba(187, 163, 208, 0.12);
+  --surface-skeleton-base: rgba(187, 163, 208, 0.1);
   --surface-skeleton-accent: rgba(150, 113, 184, 0.18);
-  --contact-backdrop-scrim: radial-gradient(circle at 50% 45%, rgba(20, 5, 34, 0.32) 0%, rgba(8, 2, 15, 0.86) 78%);
-  --contact-fallback-bg: radial-gradient(ellipse 80% 60% at 20% 25%, rgba(15, 32, 67, 0.85), transparent 65%), radial-gradient(ellipse 75% 65% at 85% 75%, rgba(31, 11, 77, 0.8), transparent 65%), linear-gradient(180deg, #08020f 0%, #0d1224 50%, #08020f 100%);
+  --contact-backdrop-scrim: radial-gradient(circle at 50% 45%, rgba(15, 11, 24, 0.46) 0%, rgba(8, 6, 14, 0.92) 78%);
+  --contact-fallback-bg: radial-gradient(ellipse 80% 60% at 20% 25%, rgba(18, 25, 48, 0.75), transparent 65%), radial-gradient(ellipse 75% 65% at 85% 75%, rgba(34, 15, 68, 0.7), transparent 65%), linear-gradient(180deg, #08060e 0%, #0d0e1a 50%, #08060e 100%);
 
   /* ===== Gradients ===== */
-  --gradient-primary: linear-gradient(135deg, #4c1d7d, #5e2d91, #7c4bb3);
-  --gradient-dark-bg: linear-gradient(180deg, #08020f, #0d1326, #140522);
-  --gradient-silver: linear-gradient(135deg, #96919f, #e6e3eb, #ffffff);
+  --gradient-primary: linear-gradient(135deg, #532189, #6936a1, #8454b9);
+  --gradient-dark-bg: linear-gradient(180deg, #08060e, #0d0f1d, #120d1d);
+  --gradient-silver: linear-gradient(135deg, #a7a1b4, #eeeaf5, #ffffff);
 
   /* ===== Effects ===== */
   --shadow-glow: 0 0 30px rgba(150, 113, 184, 0.35);
@@ -225,10 +225,15 @@ html {
   inset: -2px;
   z-index: -1;
   border-radius: inherit;
-  background: conic-gradient(from var(--angle), #290747, #575559, #7d7b7f, #9671b8, #290747);
-  filter: blur(14px);
-  opacity: 0.6;
-  animation: spin-ring 4s linear infinite;
+  background: conic-gradient(from var(--angle), #290747, #6936a1, #c7b1de, #8454b9, #290747);
+  filter: blur(13px);
+  opacity: 0.4;
+  transition: opacity 250ms ease;
+  animation: spin-ring 6s linear infinite;
+}
+
+.ring-wrap:hover::after {
+  opacity: 0.72;
 }
 
 /* turning ring on the edge */
@@ -242,12 +247,12 @@ html {
   inset: 0;
   padding: 2px;
   border-radius: inherit;
-  background: conic-gradient(from var(--angle), rgba(150, 113, 184, 0.25), rgba(150, 113, 184, 0.25), #bba3d0, #ffffff, rgba(150, 113, 184, 0.25));
+  background: conic-gradient(from var(--angle), rgba(150, 113, 184, 0.35), #532189, #9d77c2, #c7b1de, rgba(150, 113, 184, 0.35));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
-  animation: spin-ring 4s linear infinite;
+  animation: spin-ring 6s linear infinite;
   pointer-events: none;
 }
 

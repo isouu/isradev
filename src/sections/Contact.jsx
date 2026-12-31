@@ -512,11 +512,60 @@ export default function Contact() {
             </form>
           )}
 
-          {/* Direct social, WhatsApp & Copy Email controls */}
+          {/* Direct social, WhatsApp & email copy icon */}
           <div className="relative mt-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-[color:var(--border-glass)]/35 pt-6">
-            <span className="text-xs text-[color:var(--text-muted-silver)] text-center sm:text-start">
-              {t.contact.directChannels}
-            </span>
+            <div className="flex flex-col gap-1 text-center sm:text-start">
+              <span className="text-xs text-[color:var(--text-muted-silver)]">
+                {t.contact.directChannels}
+              </span>
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                <a
+                  href={mailtoHref}
+                  className="text-xs sm:text-sm font-medium text-[color:var(--text-silver-white)] transition-colors hover:text-[color:var(--glow-pale-lavender)]"
+                >
+                  {RECIPIENT_EMAIL}
+                </a>
+                <button
+                  type="button"
+                  onClick={handleCopyEmail}
+                  aria-label={
+                    copyState === "copied"
+                      ? t.contact.emailCopied
+                      : `${t.contact.copyEmail}: ${RECIPIENT_EMAIL}`
+                  }
+                  title={
+                    copyState === "copied"
+                      ? t.contact.emailCopied
+                      : copyState === "error"
+                        ? t.contact.copyEmailFailed
+                        : t.contact.copyEmail
+                  }
+                  className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)] ${
+                    copyState === "copied"
+                      ? "border-emerald-400/55 bg-emerald-950/45 text-emerald-300"
+                      : copyState === "error"
+                        ? "border-rose-400/55 bg-rose-950/45 text-rose-300"
+                        : "border-[color:var(--border-glass)]/45 bg-[var(--surface-control)] text-[color:var(--glow-pale-lavender)] hover:border-[color:var(--glow-soft-violet)] hover:text-[color:var(--text-pure-white)]"
+                  }`}
+                >
+                  {copyState === "copied" ? (
+                    <FiCheck className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <FiCopy className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+                {copyState === "copied" && (
+                  <span className="text-xs font-medium text-emerald-300">
+                    {t.contact.emailCopied}
+                  </span>
+                )}
+                {copyState === "error" && (
+                  <span className="text-xs font-medium text-rose-300">
+                    {t.contact.copyEmailFailed}
+                  </span>
+                )}
+              </div>
+            </div>
             <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2.5 sm:gap-3">
               {contactLinks.map(({ label, href, icon: Icon, external }) => (
                 <a
@@ -533,35 +582,6 @@ export default function Contact() {
                   <span>{label}</span>
                 </a>
               ))}
-
-              <button
-                type="button"
-                onClick={handleCopyEmail}
-                aria-label={`${t.contact.copyEmail}: ${RECIPIENT_EMAIL}`}
-                className={`inline-flex min-h-[40px] items-center gap-2 rounded-[var(--radius-button)] border px-3.5 py-2 text-xs sm:text-sm font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)] whitespace-nowrap shrink-0 ${
-                  copyState === "copied"
-                    ? "border-emerald-400/55 bg-emerald-950/45 text-emerald-200"
-                    : copyState === "error"
-                      ? "border-rose-400/55 bg-rose-950/45 text-rose-200"
-                      : "border-[color:var(--border-glass)]/45 bg-[var(--surface-control)] text-[color:var(--text-silver-white)] hover:border-[color:var(--glow-soft-violet)] hover:text-[color:var(--text-pure-white)]"
-                }`}
-              >
-                {copyState === "copied" ? (
-                  <FiCheck className="h-4 w-4 text-emerald-300" aria-hidden="true" />
-                ) : (
-                  <FiCopy
-                    className="h-4 w-4 text-[color:var(--glow-pale-lavender)]"
-                    aria-hidden="true"
-                  />
-                )}
-                <span>
-                  {copyState === "copied"
-                    ? t.contact.emailCopied
-                    : copyState === "error"
-                      ? t.contact.copyEmailFailed
-                      : t.contact.copyEmail}
-                </span>
-              </button>
             </div>
           </div>
           <span className="sr-only" aria-live="polite">

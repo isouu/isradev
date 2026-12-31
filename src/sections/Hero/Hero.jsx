@@ -23,11 +23,14 @@ export default function Hero() {
         <AvailabilityBadge label={t.hero.available} />
         <RoleTag key={language}>{t.hero.roleTag}</RoleTag>
         <HeroHeading />
-        <div className="flex flex-col gap-4 mt-1 w-full md:max-w-md">
+        <p className="max-w-xl text-sm sm:text-base leading-relaxed text-[color:var(--text-soft-silver)]">
+          {t.hero.tagline}
+        </p>
+        <div className="flex flex-col gap-3.5 mt-1 w-full md:max-w-md">
           <ContactButton label={t.hero.contactMe} href="#contact" />
           <a
             href="#projects"
-            className="group flex items-center justify-between px-6 py-4 text-lg sm:text-xl font-bold text-[color:var(--text-silver-white)] bg-transparent border border-zinc-400/30 rounded-[var(--radius-button)] transition-all duration-300 ease-in-out hover:bg-white/[0.04] hover:border-zinc-300/55 hover:text-white hover:scale-[1.02] hover:shadow-[var(--shadow-glow)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-pale-lavender)]"
+            className="group flex items-center justify-between px-6 py-4 text-lg sm:text-xl font-bold text-[color:var(--text-silver-white)] bg-white/[0.02] border border-white/15 rounded-[var(--radius-button)] transition-all duration-300 ease-in-out hover:bg-white/[0.06] hover:border-[color:var(--glow-soft-violet)]/65 hover:text-white hover:scale-[1.01] hover:shadow-[var(--shadow-glow)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-pale-lavender)]"
           >
             <span>{t.hero.viewProjects}</span>
             <BsArrowDownRight

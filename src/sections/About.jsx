@@ -60,7 +60,7 @@ export default function About() {
 
               <h2
                 id="about-heading"
-                className="bg-[image:var(--gradient-text)] bg-clip-text text-transparent [text-wrap:balance]"
+                className="text-[color:var(--text-pure-white)] [text-wrap:balance]"
               >
                 {t.about.title}
               </h2>
@@ -75,7 +75,7 @@ export default function About() {
           {educationItems.length > 0 && (
             <aside
               aria-labelledby="about-education-heading"
-              className="lg:col-span-5 rounded-[var(--radius-card)] border border-[color:var(--border-glass)]/45 bg-[var(--surface-card)] p-6 backdrop-blur-md shadow-[var(--shadow-card)]"
+              className="lg:col-span-5 rounded-[var(--radius-card)] border border-white/10 bg-[var(--surface-card)] p-6 backdrop-blur-md shadow-[var(--shadow-card)]"
             >
               <div className="flex items-center gap-2.5 border-b border-[color:var(--border-subtle-silver)]/25 pb-4">
                 <GraduationCap

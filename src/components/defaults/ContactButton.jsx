@@ -8,7 +8,7 @@ export default function ContactButton({
     <div className="ring-wrap my-1">
       <a
         href={href}
-        className="ring-button group flex items-center justify-between px-6 py-4 text-lg sm:text-xl font-bold text-white bg-[#5e2d91] rounded-[var(--radius-button)] transition-all duration-300 ease-in-out hover:bg-[#320c57] hover:text-white hover:scale-[1.02] hover:shadow-[var(--shadow-glow)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-pale-lavender)]"
+        className="ring-button group flex items-center justify-between px-6 py-4 text-lg sm:text-xl font-bold text-[#3b1369] bg-[var(--text-silver-white)] shadow-[0_10px_28px_-8px_rgba(150,113,184,0.4)] rounded-[var(--radius-button)] transition-all duration-300 ease-in-out hover:bg-[#f6f2fc] hover:text-[#290747] hover:scale-[1.02] hover:shadow-[var(--shadow-glow)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-pale-lavender)]"
       >
         <span>{label}</span>
         <BsArrowUpRight

@@ -230,7 +230,7 @@ function SkillCard({ group, labels }) {
     hasExtra && shouldCap ? group.items.slice(0, INITIAL_ITEM_COUNT) : group.items;
 
   return (
-    <article className="flex h-full flex-col justify-between gap-5 rounded-[var(--radius-card)] border border-[color:var(--border-subtle-silver)]/45 bg-[var(--surface-card)] p-6 backdrop-blur-[14px] shadow-[var(--shadow-card)] transition-colors duration-200 hover:border-[color:var(--border-glass)]/80">
+    <article className="flex h-full flex-col justify-between gap-5 rounded-[var(--radius-card)] border border-white/10 bg-[var(--surface-card)] p-6 backdrop-blur-[14px] shadow-[var(--shadow-card)] transition-colors duration-200 hover:border-[color:var(--border-glass)]/80">
       <div className="flex flex-col gap-2">
         <h3 className="text-xl font-medium text-[color:var(--text-pure-white)]">
           {group.title}
@@ -387,7 +387,7 @@ export default function Skills() {
             </p>
             <h2
               id="skills-heading"
-              className="bg-[image:var(--gradient-text)] bg-clip-text text-transparent [text-wrap:balance]"
+              className="text-[color:var(--text-pure-white)] [text-wrap:balance]"
             >
               {t.skills.title}
             </h2>
