@@ -119,6 +119,7 @@ export default function Navbar() {
   const { language, setLanguage, languages, t } = usePreferences();
   const [open, setOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("home");
+  const navRef = useRef(null);
 
   const links = [
     { id: "home", label: t.nav.home, href: "#home" },
@@ -182,11 +183,57 @@ export default function Navbar() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+
+    function handlePointerDown(event) {
+      if (navRef.current && !navRef.current.contains(event.target)) {
+        setOpen(false);
+      }
+    }
+
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    }
+
+    function handleResize() {
+      if (window.innerWidth >= 768) {
+        setOpen(false);
+      }
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("resize", handleResize);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("resize", handleResize);
+    };
+  }, [open]);
+
   const isContactActive = activeSection === "contact";
 
   return (
-    <header className="fixed top-4 inset-x-4 z-50 mx-auto max-w-5xl">
-      <nav className="px-4 sm:px-5 py-3 rounded-[var(--radius-card)] border border-[color:var(--border-subtle-silver)]/35 bg-[var(--glass-purple)] backdrop-blur-[25px] shadow-[var(--shadow-card)]">
+    <>
+      <div
+        aria-hidden="true"
+        onClick={() => setOpen(false)}
+        className={`fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px] transition-opacity duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none md:hidden ${
+          open
+            ? "opacity-100 pointer-events-auto"
+            : "opacity-0 pointer-events-none"
+        }`}
+      />
+      <header className="fixed top-4 inset-x-4 z-50 mx-auto max-w-5xl">
+        <nav
+          ref={navRef}
+          className="px-4 sm:px-5 py-3 rounded-[var(--radius-card)] border border-[color:var(--border-subtle-silver)]/35 bg-[var(--glass-purple)] backdrop-blur-[25px] shadow-[var(--shadow-card)]"
+        >
         <div className="flex items-center justify-between gap-3">
           <a
             href="#home"
@@ -243,6 +290,7 @@ export default function Navbar() {
             <MenuButton
               className="flex"
               open={open}
+              controlsId="mobile-nav-menu"
               label={open ? t.nav.closeMenu : t.nav.openMenu}
               onClick={() => setOpen((prev) => !prev)}
             />
@@ -250,42 +298,60 @@ export default function Navbar() {
         </div>
 
         {/* Mobile navigation drawer */}
-        {open && (
-          <div className="flex flex-col gap-2.5 pt-4 mt-3 border-t border-[color:var(--border-subtle-silver)]/40 md:hidden">
-            {links.map((link) => (
-              <NavLink
-                key={link.href}
-                href={link.href}
-                active={activeSection === link.id}
+        <div
+          id="mobile-nav-menu"
+          aria-hidden={!open}
+          className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none md:hidden ${
+            open
+              ? "grid-rows-[1fr] opacity-100"
+              : "grid-rows-[0fr] opacity-0 pointer-events-none"
+          }`}
+        >
+          <div className="overflow-hidden">
+            <div
+              className={`flex flex-col gap-2 pt-4 mt-3 border-t border-[color:var(--border-subtle-silver)]/40 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
+                open ? "translate-y-0" : "-translate-y-2"
+              }`}
+            >
+              {links.map((link) => (
+                <NavLink
+                  key={link.href}
+                  href={link.href}
+                  active={activeSection === link.id}
+                  tabIndex={open ? 0 : -1}
+                  className="w-fit"
+                  onClick={() => {
+                    setActiveSection(link.id);
+                    setOpen(false);
+                  }}
+                >
+                  {link.label}
+                </NavLink>
+              ))}
+
+              <a
+                href="#contact"
+                tabIndex={open ? 0 : -1}
+                aria-current={isContactActive ? "location" : undefined}
                 onClick={() => {
-                  setActiveSection(link.id);
+                  setActiveSection("contact");
                   setOpen(false);
                 }}
+                className={`${contactBaseClasses} ${
+                  isContactActive ? contactActiveClasses : contactIdleClasses
+                } w-fit mt-1`}
               >
-                {link.label}
-              </NavLink>
-            ))}
-
-            <a
-              href="#contact"
-              aria-current={isContactActive ? "location" : undefined}
-              onClick={() => {
-                setActiveSection("contact");
-                setOpen(false);
-              }}
-              className={`${contactBaseClasses} ${
-                isContactActive ? contactActiveClasses : contactIdleClasses
-              } w-fit mt-1`}
-            >
-              <span>{t.nav.contact}</span>
-              <BsArrowUpRight
-                className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5"
-                aria-hidden="true"
-              />
-            </a>
+                <span>{t.nav.contact}</span>
+                <BsArrowUpRight
+                  className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </a>
+            </div>
           </div>
-        )}
+        </div>
       </nav>
     </header>
+    </>
   );
 }

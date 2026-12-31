@@ -4,63 +4,62 @@ import { usePreferences } from "../context/usePreferences";
 import { listSkillGroups } from "../lib/skillRepository";
 import { supabase } from "../lib/supabaseClient";
 
-const INITIAL_GROUP_COUNT = 3;
-const INITIAL_ITEM_COUNT = 3;
+const INITIAL_GROUP_COUNT = 6;
+const INITIAL_ITEM_COUNT = 8;
 
-const CURATED_BUILD_PILLARS = [
-  {
-    key: "ai",
-    priorityItems: ["Python", "PyTorch", "LLMs", "RAG"],
-    maxItems: 4,
-    fallbackItems: ["Python", "PyTorch", "LLMs", "RAG"],
-  },
-  {
-    key: "web",
-    priorityItems: ["React", "Next.js", "TypeScript", "Tailwind CSS"],
-    maxItems: 4,
-    fallbackItems: ["React", "Next.js", "TypeScript", "Tailwind CSS"],
-  },
-  {
-    key: "mobileApi",
-    priorityItems: ["Flutter", "Node.js", "SQL", "REST APIs", "Express"],
-    maxItems: 4,
-    fallbackItems: ["Flutter", "Node.js", "SQL", "REST APIs"],
-  },
-  {
-    key: "design",
-    priorityItems: ["Figma", "Design Systems", "Prototyping"],
-    maxItems: 3,
-    fallbackItems: ["Figma", "Design Systems"],
-  },
+const FALLBACK_GROUP_KEYS = [
+  { key: "ai", items: ["Python", "PyTorch", "LLMs", "RAG"] },
+  { key: "web", items: ["React", "Next.js", "TypeScript", "Tailwind CSS"] },
+  { key: "mobileApi", items: ["Flutter", "Node.js", "SQL", "REST APIs"] },
+  { key: "design", items: ["Figma", "Design Systems"] },
 ];
 
-function curateSkillGroups(rawGroups) {
-  const availableMap = new Map();
-  for (const group of rawGroups || []) {
-    for (const item of group.items || []) {
-      const name = typeof item === "string" ? item : item?.name;
-      if (typeof name === "string" && name.trim()) {
-        const clean = name.trim();
-        availableMap.set(clean.toLowerCase(), clean);
-      }
-    }
+function buildFallbackGroups(localizedGroupsCopy) {
+  return FALLBACK_GROUP_KEYS.map((group) => {
+    const copy = localizedGroupsCopy?.[group.key] || {};
+    return {
+      id: `fallback-${group.key}`,
+      category: copy.category || group.key,
+      title: copy.category || group.key,
+      summary: copy.summary || "",
+      items: group.items.map((name) => ({ id: `${group.key}-${name}`, name })),
+    };
+  });
+}
+
+function normalizeSkillGroups(rawGroups) {
+  if (!Array.isArray(rawGroups)) {
+    return [];
   }
 
-  return CURATED_BUILD_PILLARS.map((pillar) => {
-    const matched = [];
-    for (const candidate of pillar.priorityItems) {
-      if (matched.length >= pillar.maxItems) {
-        break;
-      }
-      const liveName = availableMap.get(candidate.toLowerCase());
-      if (liveName && !matched.includes(liveName)) {
-        matched.push(liveName);
-      }
-    }
+  return rawGroups.map((group, index) => {
+    const rawItems = Array.isArray(group.items) ? group.items : [];
+    const items = rawItems
+      .map((item, itemIndex) => {
+        const name = typeof item === "string" ? item : item?.name;
+        if (typeof name !== "string" || !name.trim()) {
+          return null;
+        }
+        return {
+          id:
+            typeof item === "object" && item?.id
+              ? item.id
+              : `${group.id || index}-${itemIndex}-${name.trim()}`,
+          name: name.trim(),
+        };
+      })
+      .filter(Boolean);
+
+    const category = typeof group.category === "string" ? group.category.trim() : "";
+    const title = typeof group.title === "string" ? group.title.trim() : "";
+    const summary = typeof group.summary === "string" ? group.summary.trim() : "";
 
     return {
-      key: pillar.key,
-      items: matched.length >= 2 ? matched : pillar.fallbackItems,
+      id: group.id || `group-${index}`,
+      category,
+      title: title || category,
+      summary,
+      items,
     };
   });
 }
@@ -97,54 +96,66 @@ function SkillsSkeleton({ loadingLabel }) {
 
 function SkillCard({ group, labels }) {
   const [expandedCard, setExpandedCard] = useState(false);
-  const maxInitial = 3;
-  const hasExtra = group.items.length > maxInitial;
+  const hasExtra = group.items.length > INITIAL_ITEM_COUNT;
   const shouldCap = !expandedCard;
   const displayedItems =
-    hasExtra && shouldCap ? group.items.slice(0, maxInitial) : group.items;
+    hasExtra && shouldCap ? group.items.slice(0, INITIAL_ITEM_COUNT) : group.items;
+  const showCategoryKicker =
+    Boolean(group.category) &&
+    Boolean(group.title) &&
+    group.category.toLowerCase() !== group.title.toLowerCase();
 
   return (
     <article className="flex flex-col justify-between gap-5 rounded-[var(--radius-card)] border border-[color:var(--border-subtle-silver)]/45 bg-[var(--surface-card)] p-6 backdrop-blur-[14px] shadow-[var(--shadow-card)] transition-colors duration-200 hover:border-[color:var(--border-glass)]/80">
       <div className="flex flex-col gap-2">
+        {showCategoryKicker && (
+          <p className="text-xs font-medium tracking-[0.04em] text-[color:var(--glow-pale-lavender)]">
+            {group.category}
+          </p>
+        )}
         <h3 className="text-xl font-medium text-[color:var(--text-silver-white)]">
-          {group.category}
+          {group.title || group.category}
         </h3>
-        <p className="text-sm leading-relaxed text-[color:var(--text-muted-silver)]">
-          {group.summary}
-        </p>
-      </div>
-
-      <div className="flex flex-col gap-3 border-t border-[color:var(--border-subtle-silver)]/30 pt-4">
-        <ul className="flex flex-wrap items-center gap-2">
-          {displayedItems.map((item) => (
-            <li
-              key={item}
-              className="rounded-full bg-[var(--surface-pill)] px-3.5 py-1.5 text-xs sm:text-sm font-medium text-[color:var(--text-silver-white)] backdrop-blur-md transition-all duration-150 hover:bg-[var(--surface-pill-hover)] hover:text-[color:var(--text-pure-white)]"
-            >
-              {item}
-            </li>
-          ))}
-        </ul>
-
-        {hasExtra && (
-          <div>
-            <button
-              type="button"
-              aria-expanded={expandedCard}
-              onClick={() => setExpandedCard((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5e2d91] dark:text-[color:var(--glow-pale-lavender)] transition-colors duration-200 hover:text-black dark:hover:text-[color:var(--text-pure-white)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)]"
-            >
-              <span>{expandedCard ? labels.showLess : labels.viewMore}</span>
-              <FiChevronDown
-                aria-hidden="true"
-                className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                  expandedCard ? "rotate-180" : ""
-                }`}
-              />
-            </button>
-          </div>
+        {group.summary && (
+          <p className="text-sm leading-relaxed text-[color:var(--text-muted-silver)]">
+            {group.summary}
+          </p>
         )}
       </div>
+
+      {displayedItems.length > 0 && (
+        <div className="flex flex-col gap-3 border-t border-[color:var(--border-subtle-silver)]/30 pt-4">
+          <ul className="flex flex-wrap items-center gap-2">
+            {displayedItems.map((item) => (
+              <li
+                key={item.id}
+                className="rounded-full bg-[var(--surface-pill)] px-3.5 py-1.5 text-xs sm:text-sm font-medium text-[color:var(--text-silver-white)] backdrop-blur-md transition-all duration-150 hover:bg-[var(--surface-pill-hover)] hover:text-[color:var(--text-pure-white)]"
+              >
+                {item.name}
+              </li>
+            ))}
+          </ul>
+
+          {hasExtra && (
+            <div>
+              <button
+                type="button"
+                aria-expanded={expandedCard}
+                onClick={() => setExpandedCard((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5e2d91] dark:text-[color:var(--glow-pale-lavender)] transition-colors duration-200 hover:text-black dark:hover:text-[color:var(--text-pure-white)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)]"
+              >
+                <span>{expandedCard ? labels.showLess : labels.viewMore}</span>
+                <FiChevronDown
+                  aria-hidden="true"
+                  className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                    expandedCard ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </article>
   );
 }
@@ -152,7 +163,7 @@ function SkillCard({ group, labels }) {
 export default function Skills() {
   const { t } = usePreferences();
   const [showAll, setShowAll] = useState(false);
-  const [curatedGroups, setCuratedGroups] = useState([]);
+  const [liveGroups, setLiveGroups] = useState([]);
   const [isLoadingSkills, setIsLoadingSkills] = useState(true);
   const [skillsUnavailable, setSkillsUnavailable] = useState(false);
 
@@ -163,15 +174,12 @@ export default function Skills() {
       try {
         const groups = await listSkillGroups();
         if (active) {
-          setCuratedGroups(curateSkillGroups(groups));
+          setLiveGroups(normalizeSkillGroups(groups));
           setSkillsUnavailable(false);
         }
       } catch (error) {
         if (active) {
-          console.warn("Live skills unavailable, using curated stack:", error);
-          setCuratedGroups((current) =>
-            current.length > 0 ? current : curateSkillGroups([])
-          );
+          console.warn("Live skills unavailable, using fallback stack:", error);
           setSkillsUnavailable(true);
         }
       } finally {
@@ -211,30 +219,25 @@ export default function Skills() {
     };
   }, []);
 
-  const localizedGroups = curatedGroups.map((group) => {
-    const copy = t.skills.groups[group.key];
-    return {
-      key: group.key,
-      category: copy.category,
-      summary: copy.summary,
-      items: group.items,
-    };
-  });
+  const displayGroups =
+    liveGroups.length > 0
+      ? liveGroups
+      : skillsUnavailable
+        ? buildFallbackGroups(t.skills.groups)
+        : [];
 
-  const hasHiddenSkills =
-    localizedGroups.length > INITIAL_GROUP_COUNT ||
-    localizedGroups.some((group) => group.items.length > INITIAL_ITEM_COUNT);
+  const hasHiddenSkills = displayGroups.length > INITIAL_GROUP_COUNT;
 
   const visibleGroups = showAll
-    ? localizedGroups
-    : localizedGroups.slice(0, INITIAL_GROUP_COUNT);
+    ? displayGroups
+    : displayGroups.slice(0, INITIAL_GROUP_COUNT);
 
   const gridClassName =
     visibleGroups.length === 1
       ? "grid grid-cols-1 gap-5 max-w-2xl"
-      : visibleGroups.length === 3
-      ? "grid grid-cols-1 gap-5 lg:grid-cols-3"
-      : "grid grid-cols-1 gap-5 md:grid-cols-2";
+      : visibleGroups.length === 2 || visibleGroups.length === 4
+      ? "grid grid-cols-1 gap-5 md:grid-cols-2"
+      : "grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3";
 
   return (
     <section
@@ -282,12 +285,16 @@ export default function Skills() {
         {/* Skills Grid */}
         {isLoadingSkills ? (
           <SkillsSkeleton loadingLabel={t.skills.loading} />
+        ) : displayGroups.length === 0 ? (
+          <div className="rounded-[var(--radius-card)] border border-[color:var(--border-subtle-silver)]/45 bg-[var(--surface-card)] p-8 text-sm text-[color:var(--text-soft-silver)] backdrop-blur-md">
+            No skills added yet.
+          </div>
         ) : (
           <div className="flex flex-col gap-8">
             <div id="skills-grid" className={gridClassName}>
               {visibleGroups.map((group) => (
                 <SkillCard
-                  key={group.key}
+                  key={group.id}
                   group={group}
                   labels={t.skills}
                 />

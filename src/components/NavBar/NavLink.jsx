@@ -1,14 +1,22 @@
-export default function NavLink({ href, children, onClick, active = false }) {
+export default function NavLink({
+  href,
+  children,
+  onClick,
+  active = false,
+  tabIndex,
+  className = "",
+}) {
   return (
     <a
       href={href}
       onClick={onClick}
+      tabIndex={tabIndex}
       aria-current={active ? "location" : undefined}
       className={`group relative inline-flex items-center px-3 py-2 text-[length:var(--fs-nav)] font-medium transition-colors duration-200 whitespace-nowrap ${
         active
           ? "text-[color:var(--text-pure-white)] font-semibold"
           : "text-[color:var(--text-soft-silver)] hover:text-[color:var(--text-pure-white)]"
-      }`}
+      } ${className}`}
     >
       <span>{children}</span>
       <span
