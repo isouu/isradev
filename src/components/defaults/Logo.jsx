@@ -73,8 +73,8 @@ export default function Logo() {
       </svg>
 
       <span className="inline-flex items-baseline font-[family-name:var(--font-logo)] text-[15px] sm:text-[17px] leading-none tracking-[0.03em]">
-        <span className="text-[#140624] dark:text-[#FFFFFF]">isra</span>
-        <span className="text-[#4c1d95] dark:text-[#7e22ce] transition-colors duration-200 group-hover:text-[#3b0764] dark:group-hover:text-[#9333ea]">
+        <span className="text-[color:var(--text-pure-white)]">isra</span>
+        <span className="text-[#9333ea] transition-colors duration-200 group-hover:text-[color:var(--glow-pale-lavender)]">
           .dev
         </span>
       </span>

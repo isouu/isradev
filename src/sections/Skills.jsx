@@ -5,61 +5,189 @@ import { listSkillGroups } from "../lib/skillRepository";
 import { supabase } from "../lib/supabaseClient";
 
 const INITIAL_GROUP_COUNT = 6;
-const INITIAL_ITEM_COUNT = 8;
+const INITIAL_ITEM_COUNT = 6;
 
-const FALLBACK_GROUP_KEYS = [
-  { key: "ai", items: ["Python", "PyTorch", "LLMs", "RAG"] },
-  { key: "web", items: ["React", "Next.js", "TypeScript", "Tailwind CSS"] },
-  { key: "mobileApi", items: ["Flutter", "Node.js", "SQL", "REST APIs"] },
-  { key: "design", items: ["Figma", "Design Systems"] },
-];
+const DATABASE_KEYWORDS = new Set([
+  "sql",
+  "nosql",
+  "postgresql",
+  "postgres",
+  "mysql",
+  "mongodb",
+  "sqlite",
+  "redis",
+  "supabase",
+  "firebase",
+  "firestore",
+  "dynamodb",
+  "mariadb",
+  "oracle",
+  "prisma",
+  "drizzle",
+  "cassandra",
+  "elasticsearch",
+  "neon",
+  "planetscale",
+]);
 
-function buildFallbackGroups(localizedGroupsCopy) {
-  return FALLBACK_GROUP_KEYS.map((group) => {
-    const copy = localizedGroupsCopy?.[group.key] || {};
-    return {
-      id: `fallback-${group.key}`,
-      category: copy.category || group.key,
-      title: copy.category || group.key,
-      summary: copy.summary || "",
-      items: group.items.map((name) => ({ id: `${group.key}-${name}`, name })),
-    };
-  });
+const LANGUAGE_KEYWORDS = new Set([
+  "python",
+  "javascript",
+  "typescript",
+  "java",
+  "c",
+  "c++",
+  "c#",
+  "go",
+  "golang",
+  "rust",
+  "dart",
+  "kotlin",
+  "swift",
+  "php",
+  "ruby",
+  "r",
+  "scala",
+  "bash",
+  "shell",
+  "html",
+  "css",
+  "html/css",
+]);
+
+function isDatabaseSkill(name) {
+  const lower = name.toLowerCase();
+  if (DATABASE_KEYWORDS.has(lower)) {
+    return true;
+  }
+  return /\b(sql|database|db|postgres|mongo|redis|sqlite|mysql|supabase|firestore)\b/.test(
+    lower
+  );
 }
 
-function normalizeSkillGroups(rawGroups) {
-  if (!Array.isArray(rawGroups)) {
+function isProgrammingLanguage(name) {
+  const lower = name.toLowerCase();
+  return LANGUAGE_KEYWORDS.has(lower);
+}
+
+function isAiMlSkill(name) {
+  const lower = name.toLowerCase();
+  return /\b(ai|ml|nlp|llm|llms|rag|cv|cnn|gan)\b|machine learning|deep learning|pytorch|tensorflow|scikit|pandas|numpy|keras|computer vision|transformers|langchain|hugging\s?face|neural/.test(
+    lower
+  );
+}
+
+function organizeAdminSkillGroups(rawGroups, structuredCopy) {
+  if (!Array.isArray(rawGroups) || rawGroups.length === 0) {
     return [];
   }
 
-  return rawGroups.map((group, index) => {
+  const buckets = {
+    ai: {
+      id: "group-ai",
+      title: structuredCopy?.ai?.title || "AI & Machine Learning",
+      summary: structuredCopy?.ai?.summary || "",
+      items: [],
+      seen: new Set(),
+    },
+    languages: {
+      id: "group-languages",
+      title: structuredCopy?.languages?.title || "Programming Languages",
+      summary: structuredCopy?.languages?.summary || "",
+      items: [],
+      seen: new Set(),
+    },
+    frameworks: {
+      id: "group-frameworks",
+      title: structuredCopy?.frameworks?.title || "Frameworks & Tools",
+      summary: structuredCopy?.frameworks?.summary || "",
+      items: [],
+      seen: new Set(),
+    },
+    databases: {
+      id: "group-databases",
+      title: structuredCopy?.databases?.title || "Databases",
+      summary: structuredCopy?.databases?.summary || "",
+      items: [],
+      seen: new Set(),
+    },
+  };
+
+  function pushToBucket(bucketKey, item) {
+    const dedupeKey = item.name.toLowerCase();
+    if (!buckets[bucketKey].seen.has(dedupeKey)) {
+      buckets[bucketKey].seen.add(dedupeKey);
+      buckets[bucketKey].items.push(item);
+    }
+  }
+
+  rawGroups.forEach((group, groupIndex) => {
+    const groupLabel = `${group.category || ""} ${group.title || ""}`.toLowerCase();
+    const isExplicitLanguagesGroup = /programming\s+languages|\blanguages\b/.test(
+      groupLabel
+    );
+    const isExplicitDatabasesGroup = /\bdatabases?\b/.test(groupLabel);
+    const isExplicitFrameworksGroup = /frameworks?\s*(&|and)?\s*tools?/.test(
+      groupLabel
+    );
+    const isAiGroup = /\bai\b|\bml\b|machine learning|artificial intelligence/.test(
+      groupLabel
+    );
+
     const rawItems = Array.isArray(group.items) ? group.items : [];
-    const items = rawItems
-      .map((item, itemIndex) => {
-        const name = typeof item === "string" ? item : item?.name;
-        if (typeof name !== "string" || !name.trim()) {
-          return null;
-        }
-        return {
-          id:
-            typeof item === "object" && item?.id
-              ? item.id
-              : `${group.id || index}-${itemIndex}-${name.trim()}`,
-          name: name.trim(),
-        };
-      })
-      .filter(Boolean);
+    rawItems.forEach((rawItem, itemIndex) => {
+      const rawName = typeof rawItem === "string" ? rawItem : rawItem?.name;
+      if (typeof rawName !== "string" || !rawName.trim()) {
+        return;
+      }
+      const cleanName = rawName.trim();
+      const item = {
+        id:
+          typeof rawItem === "object" && rawItem?.id
+            ? rawItem.id
+            : `${group.id || groupIndex}-${itemIndex}-${cleanName}`,
+        name: cleanName,
+      };
 
-    const category = typeof group.category === "string" ? group.category.trim() : "";
-    const title = typeof group.title === "string" ? group.title.trim() : "";
-    const summary = typeof group.summary === "string" ? group.summary.trim() : "";
+      if (isExplicitDatabasesGroup || isDatabaseSkill(cleanName)) {
+        pushToBucket("databases", item);
+      } else if (isExplicitLanguagesGroup || isProgrammingLanguage(cleanName)) {
+        pushToBucket("languages", item);
+      } else if (isAiGroup || isAiMlSkill(cleanName)) {
+        pushToBucket("ai", item);
+      } else if (isExplicitFrameworksGroup) {
+        pushToBucket("frameworks", item);
+      } else {
+        pushToBucket("frameworks", item);
+      }
+    });
+  });
 
+  return ["ai", "languages", "frameworks", "databases"]
+    .map((key) => ({
+      id: buckets[key].id,
+      title: buckets[key].title,
+      summary: buckets[key].summary,
+      items: buckets[key].items,
+    }))
+    .filter((group) => group.items.length > 0);
+}
+
+const FALLBACK_GROUP_KEYS = [
+  { key: "ai", items: ["Machine Learning", "Deep Learning", "PyTorch", "LLMs", "RAG"] },
+  { key: "languages", items: ["Python", "JavaScript", "TypeScript"] },
+  { key: "frameworks", items: ["React", "Next.js", "Flutter", "Node.js", "Tailwind CSS"] },
+  { key: "databases", items: ["SQL", "NoSQL"] },
+];
+
+function buildFallbackGroups(structuredCopy) {
+  return FALLBACK_GROUP_KEYS.map((group) => {
+    const copy = structuredCopy?.[group.key] || {};
     return {
-      id: group.id || `group-${index}`,
-      category,
-      title: title || category,
-      summary,
-      items,
+      id: `fallback-${group.key}`,
+      title: copy.title || group.key,
+      summary: copy.summary || "",
+      items: group.items.map((name) => ({ id: `${group.key}-${name}`, name })),
     };
   });
 }
@@ -69,17 +197,17 @@ function SkillsSkeleton({ loadingLabel }) {
     <div
       role="status"
       aria-label={loadingLabel}
-      className="grid grid-cols-1 gap-5 lg:grid-cols-3"
+      className="grid grid-cols-1 gap-5 md:grid-cols-2"
     >
       <span className="sr-only">{loadingLabel}</span>
-      {[1, 2, 3].map((card) => (
+      {[1, 2, 3, 4].map((card) => (
         <div
           key={card}
           aria-hidden="true"
-          className="flex flex-col justify-between gap-5 rounded-[var(--radius-card)] border border-[color:var(--border-subtle-silver)]/40 bg-[var(--surface-card)] p-6 backdrop-blur-[14px] animate-pulse"
+          className="flex h-full flex-col justify-between gap-5 rounded-[var(--radius-card)] border border-[color:var(--border-subtle-silver)]/40 bg-[var(--surface-card)] p-6 backdrop-blur-[14px] animate-pulse"
         >
           <div className="flex flex-col gap-2">
-            <div className="h-6 w-36 rounded-lg bg-[var(--surface-skeleton-accent)]" />
+            <div className="h-6 w-40 rounded-lg bg-[var(--surface-skeleton-accent)]" />
             <div className="h-3.5 w-full rounded-full bg-[var(--surface-skeleton-base)]" />
           </div>
 
@@ -100,36 +228,27 @@ function SkillCard({ group, labels }) {
   const shouldCap = !expandedCard;
   const displayedItems =
     hasExtra && shouldCap ? group.items.slice(0, INITIAL_ITEM_COUNT) : group.items;
-  const showCategoryKicker =
-    Boolean(group.category) &&
-    Boolean(group.title) &&
-    group.category.toLowerCase() !== group.title.toLowerCase();
 
   return (
-    <article className="flex flex-col justify-between gap-5 rounded-[var(--radius-card)] border border-[color:var(--border-subtle-silver)]/45 bg-[var(--surface-card)] p-6 backdrop-blur-[14px] shadow-[var(--shadow-card)] transition-colors duration-200 hover:border-[color:var(--border-glass)]/80">
+    <article className="flex h-full flex-col justify-between gap-5 rounded-[var(--radius-card)] border border-[color:var(--border-subtle-silver)]/45 bg-[var(--surface-card)] p-6 backdrop-blur-[14px] shadow-[var(--shadow-card)] transition-colors duration-200 hover:border-[color:var(--border-glass)]/80">
       <div className="flex flex-col gap-2">
-        {showCategoryKicker && (
-          <p className="text-xs font-medium tracking-[0.04em] text-[color:var(--glow-pale-lavender)]">
-            {group.category}
-          </p>
-        )}
-        <h3 className="text-xl font-medium text-[color:var(--text-silver-white)]">
-          {group.title || group.category}
+        <h3 className="text-xl font-medium text-[color:var(--text-pure-white)]">
+          {group.title}
         </h3>
         {group.summary && (
-          <p className="text-sm leading-relaxed text-[color:var(--text-muted-silver)]">
+          <p className="min-h-[2.75rem] line-clamp-2 text-sm leading-relaxed text-[color:var(--text-soft-silver)]">
             {group.summary}
           </p>
         )}
       </div>
 
       {displayedItems.length > 0 && (
-        <div className="flex flex-col gap-3 border-t border-[color:var(--border-subtle-silver)]/30 pt-4">
+        <div className="flex flex-1 flex-col justify-between gap-3 border-t border-[color:var(--border-subtle-silver)]/30 pt-4">
           <ul className="flex flex-wrap items-center gap-2">
             {displayedItems.map((item) => (
               <li
                 key={item.id}
-                className="rounded-full bg-[var(--surface-pill)] px-3.5 py-1.5 text-xs sm:text-sm font-medium text-[color:var(--text-silver-white)] backdrop-blur-md transition-all duration-150 hover:bg-[var(--surface-pill-hover)] hover:text-[color:var(--text-pure-white)]"
+                className="rounded-full bg-[var(--surface-pill)] px-3.5 py-1.5 text-xs sm:text-sm font-medium text-[color:var(--text-silver-white)] backdrop-blur-md transition-colors duration-150 hover:bg-[var(--surface-pill-hover)] hover:text-[color:var(--text-pure-white)]"
               >
                 {item.name}
               </li>
@@ -137,12 +256,12 @@ function SkillCard({ group, labels }) {
           </ul>
 
           {hasExtra && (
-            <div>
+            <div className="pt-1">
               <button
                 type="button"
                 aria-expanded={expandedCard}
                 onClick={() => setExpandedCard((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5e2d91] dark:text-[color:var(--glow-pale-lavender)] transition-colors duration-200 hover:text-black dark:hover:text-[color:var(--text-pure-white)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)]"
+                className="inline-flex min-h-[32px] items-center gap-1.5 text-xs font-medium text-[color:var(--glow-pale-lavender)] transition-colors duration-200 hover:text-[color:var(--text-pure-white)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)]"
               >
                 <span>{expandedCard ? labels.showLess : labels.viewMore}</span>
                 <FiChevronDown
@@ -163,7 +282,7 @@ function SkillCard({ group, labels }) {
 export default function Skills() {
   const { t } = usePreferences();
   const [showAll, setShowAll] = useState(false);
-  const [liveGroups, setLiveGroups] = useState([]);
+  const [rawGroups, setRawGroups] = useState([]);
   const [isLoadingSkills, setIsLoadingSkills] = useState(true);
   const [skillsUnavailable, setSkillsUnavailable] = useState(false);
 
@@ -174,7 +293,7 @@ export default function Skills() {
       try {
         const groups = await listSkillGroups();
         if (active) {
-          setLiveGroups(normalizeSkillGroups(groups));
+          setRawGroups(Array.isArray(groups) ? groups : []);
           setSkillsUnavailable(false);
         }
       } catch (error) {
@@ -219,11 +338,16 @@ export default function Skills() {
     };
   }, []);
 
+  const organizedGroups = organizeAdminSkillGroups(
+    rawGroups,
+    t.skills.structuredGroups
+  );
+
   const displayGroups =
-    liveGroups.length > 0
-      ? liveGroups
+    organizedGroups.length > 0
+      ? organizedGroups
       : skillsUnavailable
-        ? buildFallbackGroups(t.skills.groups)
+        ? buildFallbackGroups(t.skills.structuredGroups)
         : [];
 
   const hasHiddenSkills = displayGroups.length > INITIAL_GROUP_COUNT;
@@ -234,10 +358,10 @@ export default function Skills() {
 
   const gridClassName =
     visibleGroups.length === 1
-      ? "grid grid-cols-1 gap-5 max-w-2xl"
-      : visibleGroups.length === 2 || visibleGroups.length === 4
-      ? "grid grid-cols-1 gap-5 md:grid-cols-2"
-      : "grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3";
+      ? "grid grid-cols-1 gap-5 max-w-2xl items-stretch"
+      : visibleGroups.length === 3
+      ? "grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3 items-stretch"
+      : "grid grid-cols-1 gap-5 md:grid-cols-2 items-stretch";
 
   return (
     <section

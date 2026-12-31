@@ -1,7 +1,16 @@
-import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, ChevronLeft, ChevronRight, Code2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Code2,
+  ExternalLink,
+  Maximize2,
+} from "lucide-react";
+import { FaGithub } from "react-icons/fa6";
 import { usePreferences } from "../context/usePreferences";
 import ProjectImage from "../components/ProjectImage";
+import ImageLightbox from "../components/projects/ImageLightbox";
 import {
   isSupabaseStoragePath,
   listPublishedProjects,
@@ -11,6 +20,45 @@ import {
   mergeWithShowcasePreviews,
 } from "../lib/showcaseProjects";
 import { supabase } from "../lib/supabaseClient";
+
+function isSafeExternalLink(url) {
+  return (
+    typeof url === "string" &&
+    (url.startsWith("https://") || url.startsWith("http://"))
+  );
+}
+
+const CANONICAL_CATEGORY_ORDER = ["ai", "web", "mobile"];
+
+function getProjectCategories(project) {
+  const discipline = String(project?.discipline || "").trim();
+  const normalized = discipline.toLowerCase();
+  const categories = [];
+
+  if (
+    /\b(ai|ml)\b|artificial intelligence|machine learning|deep learning|neural|vision|llm|rag|nlp|medical imaging|data science/.test(
+      normalized
+    )
+  ) {
+    categories.push("ai");
+  }
+  if (
+    /\bweb\b|full-stack|fullstack|frontend|backend|saas|e-commerce|ecommerce|platform|portal|dashboard/.test(
+      normalized
+    )
+  ) {
+    categories.push("web");
+  }
+  if (/\bmobile\b|flutter|android|ios|react native/.test(normalized)) {
+    categories.push("mobile");
+  }
+
+  if (categories.length === 0 && discipline) {
+    categories.push(`custom:${discipline}`);
+  }
+
+  return categories;
+}
 
 function getCardsPerView() {
   if (typeof window === "undefined") {
@@ -38,7 +86,12 @@ function isSafeMediaSrc(url) {
   );
 }
 
-function ProjectCard({ project, onSelectProject, viewDetailsLabel }) {
+function ProjectCard({
+  project,
+  onSelectProject,
+  onOpenLightbox,
+  labels,
+}) {
   const [imageFailed, setImageFailed] = useState(false);
   const displaySrc =
     project.imageUrl ||
@@ -46,6 +99,14 @@ function ProjectCard({ project, onSelectProject, viewDetailsLabel }) {
       ? PROSCAN_FALLBACK_IMAGE
       : "");
   const hasImage = !imageFailed && isSafeMediaSrc(displaySrc);
+  const galleryImages = [
+    ...(hasImage ? [displaySrc] : []),
+    ...(Array.isArray(project.imageUrls)
+      ? project.imageUrls.filter(isSafeMediaSrc)
+      : []),
+  ];
+  const hasLive = isSafeExternalLink(project.liveUrl);
+  const hasRepo = isSafeExternalLink(project.repoUrl);
   const detailsHref = project?.id
     ? `/projects/${encodeURIComponent(project.id)}`
     : "#projects";
@@ -62,7 +123,7 @@ function ProjectCard({ project, onSelectProject, viewDetailsLabel }) {
   }
 
   return (
-    <article className="group relative flex h-full w-full flex-col overflow-hidden rounded-[20px] border border-[color:var(--border-subtle-silver)]/45 dark:border-[color:var(--border-glass)]/40 bg-white/95 dark:bg-gradient-to-b dark:from-[#290747]/38 dark:via-[#140522]/88 dark:to-[#090212]/96 backdrop-blur-xl shadow-[0_14px_34px_-14px_rgba(41,7,71,0.18)] dark:shadow-[0_16px_38px_-14px_rgba(0,0,0,0.68)] transition-[transform,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1.5 hover:border-[color:var(--glow-soft-violet)]/80 hover:shadow-[0_20px_44px_-12px_rgba(109,63,160,0.28)] dark:hover:shadow-[0_22px_46px_-12px_rgba(0,0,0,0.78),0_0_28px_-4px_rgba(150,113,184,0.28)] motion-reduce:hover:translate-y-0">
+    <article className="group relative flex h-full w-full flex-col overflow-hidden rounded-[20px] border border-[color:var(--border-glass)]/40 bg-gradient-to-b from-[#290747]/38 via-[#140522]/88 to-[#090212]/96 backdrop-blur-xl shadow-[0_16px_38px_-14px_rgba(0,0,0,0.68)] transition-[transform,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1.5 hover:border-[color:var(--glow-soft-violet)]/80 hover:shadow-[0_22px_46px_-12px_rgba(0,0,0,0.78),0_0_28px_-4px_rgba(150,113,184,0.28)] motion-reduce:hover:translate-y-0">
       {/* Top subtle luminous rim */}
       <div
         aria-hidden="true"
@@ -70,28 +131,39 @@ function ProjectCard({ project, onSelectProject, viewDetailsLabel }) {
       />
 
       <div className="p-3 pb-0">
-        <a
-          href={detailsHref}
-          onClick={handleOpenDetails}
-          tabIndex={-1}
-          aria-hidden="true"
-          className="block rounded-[12px] focus:outline-none"
-        >
-          {hasImage ? (
-            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[12px] border border-[color:var(--border-glass)]/30 bg-[#08020F] ring-1 ring-inset ring-white/5">
-              <ProjectImage
-                imageUrl={displaySrc}
-                fallbackSrc={PROSCAN_FALLBACK_IMAGE}
-                alt={project.title}
-                onError={() => setImageFailed(true)}
-                className="h-full w-full object-cover object-center transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04] motion-reduce:group-hover:scale-100"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08020F]/75 via-[#140522]/15 to-transparent opacity-90 transition-opacity duration-300 group-hover:opacity-75"
-              />
-            </div>
-          ) : (
+        {hasImage ? (
+          <button
+            type="button"
+            onClick={() => onOpenLightbox?.(galleryImages, project.title)}
+            aria-label={`${project.title} — ${labels.viewScreenshot}`}
+            className="group/shot relative block aspect-[16/10] w-full overflow-hidden rounded-[12px] border border-[color:var(--border-glass)]/30 bg-[#08020F] ring-1 ring-inset ring-white/5 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)]"
+          >
+            <ProjectImage
+              imageUrl={displaySrc}
+              fallbackSrc={PROSCAN_FALLBACK_IMAGE}
+              alt={project.title}
+              onError={() => setImageFailed(true)}
+              className="h-full w-full object-cover object-center transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04] motion-reduce:group-hover:scale-100"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08020F]/75 via-[#140522]/15 to-transparent opacity-90 transition-opacity duration-300 group-hover:opacity-75"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-2.5 end-2.5 inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-[#08020F]/75 text-white opacity-75 backdrop-blur-md transition-opacity duration-200 group-hover/shot:opacity-100"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+            </span>
+          </button>
+        ) : (
+          <a
+            href={detailsHref}
+            onClick={handleOpenDetails}
+            tabIndex={-1}
+            aria-hidden="true"
+            className="block rounded-[12px] focus:outline-none"
+          >
             <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[12px] border border-[color:var(--border-glass)]/30 bg-gradient-to-br from-[#1f0b4d]/90 via-[#140522]/95 to-[#08020F] flex flex-col items-center justify-center p-6 text-center shadow-inner">
               <div
                 aria-hidden="true"
@@ -111,8 +183,8 @@ function ProjectCard({ project, onSelectProject, viewDetailsLabel }) {
                 {project.title}
               </p>
             </div>
-          )}
-        </a>
+          </a>
+        )}
       </div>
 
       <div className="flex flex-1 flex-col justify-between gap-5 p-5 sm:p-6">
@@ -147,13 +219,42 @@ function ProjectCard({ project, onSelectProject, viewDetailsLabel }) {
             </p>
           )}
 
-          <div className="flex items-center justify-end border-t border-[color:var(--border-subtle-silver)]/25 pt-4">
+          <div className="flex items-center justify-between gap-2 border-t border-[color:var(--border-subtle-silver)]/25 pt-4">
+            {(hasRepo || hasLive) && (
+              <div className="flex items-center gap-2">
+                {hasRepo && (
+                  <a
+                    href={project.repoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`${project.title} — ${labels.sourceCode}`}
+                    title={labels.sourceCode}
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/45 bg-[var(--surface-control)] text-[color:var(--text-silver-white)] transition-colors duration-200 hover:border-[color:var(--glow-soft-violet)] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)]"
+                  >
+                    <FaGithub className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                )}
+                {hasLive && (
+                  <a
+                    href={project.liveUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`${project.title} — ${labels.liveDemo}`}
+                    title={labels.liveDemo}
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/45 bg-[var(--surface-control)] text-[color:var(--text-silver-white)] transition-colors duration-200 hover:border-[color:var(--glow-soft-violet)] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)]"
+                  >
+                    <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                )}
+              </div>
+            )}
+
             <a
               href={detailsHref}
               onClick={handleOpenDetails}
-              className="group/link inline-flex min-h-[38px] items-center gap-2 rounded-[var(--radius-button)] border border-[color:var(--border-glass)]/45 bg-[var(--surface-pill)] px-4 py-2 text-xs sm:text-sm font-medium text-[color:var(--text-silver-white)] transition-all duration-200 hover:border-[color:var(--glow-soft-violet)] hover:bg-[var(--surface-pill-hover)] hover:text-[color:var(--text-pure-white)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)] whitespace-nowrap shrink-0"
+              className="group/link ms-auto inline-flex min-h-[40px] items-center gap-2 rounded-[var(--radius-button)] border border-[color:var(--border-glass)]/45 bg-[var(--surface-pill)] px-4 py-2 text-xs sm:text-sm font-medium text-[color:var(--text-silver-white)] transition-all duration-200 hover:border-[color:var(--glow-soft-violet)] hover:bg-[var(--surface-pill-hover)] hover:text-[color:var(--text-pure-white)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)] whitespace-nowrap shrink-0"
             >
-              <span>{viewDetailsLabel}</span>
+              <span>{labels.viewDetails}</span>
               <ArrowUpRight
                 className="h-4 w-4 transition-transform duration-200 group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5 rtl:-scale-x-100"
                 aria-hidden="true"
@@ -171,6 +272,8 @@ export default function Projects({ onSelectProject }) {
   const [projects, setProjects] = useState([]);
   const [isLoadingProjects, setIsLoadingProjects] = useState(true);
   const [projectsError, setProjectsError] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [lightboxState, setLightboxState] = useState(null);
   const [cardsPerView, setCardsPerView] = useState(getCardsPerView);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isHoverOrFocusPaused, setIsHoverOrFocusPaused] = useState(false);
@@ -250,7 +353,52 @@ export default function Projects({ onSelectProject }) {
     };
   }, []);
 
-  const totalSlides = projects.length;
+  const categoryOptions = useMemo(() => {
+    const discovered = new Set();
+    for (const project of projects) {
+      for (const cat of getProjectCategories(project)) {
+        discovered.add(cat);
+      }
+    }
+
+    const ordered = [];
+    for (const key of CANONICAL_CATEGORY_ORDER) {
+      if (discovered.has(key)) {
+        ordered.push({
+          key,
+          label: t.projects.filterCategories[key],
+        });
+      }
+    }
+    for (const key of discovered) {
+      if (key.startsWith("custom:")) {
+        const rawLabel = key.slice("custom:".length);
+        ordered.push({ key, label: rawLabel });
+      }
+    }
+
+    return [
+      { key: "all", label: t.projects.filterCategories.all },
+      ...ordered,
+    ];
+  }, [projects, t.projects.filterCategories]);
+
+  const activeCategory = categoryOptions.some(
+    (option) => option.key === selectedCategory
+  )
+    ? selectedCategory
+    : "all";
+
+  const filteredProjects = useMemo(() => {
+    if (activeCategory === "all") {
+      return projects;
+    }
+    return projects.filter((project) =>
+      getProjectCategories(project).includes(activeCategory)
+    );
+  }, [projects, activeCategory]);
+
+  const totalSlides = filteredProjects.length;
   const isSingleProject = totalSlides === 1;
   const maxIndex = isSingleProject ? 0 : Math.max(0, totalSlides - cardsPerView);
   const safeIndex = Math.min(activeIndex, maxIndex);
@@ -358,25 +506,58 @@ export default function Projects({ onSelectProject }) {
       className="relative overflow-hidden px-5 py-24 md:py-28 border-t border-[color:var(--border-subtle-silver)]/25"
     >
       <div className="relative z-10 mx-auto max-w-5xl md:max-w-3xl lg:max-w-5xl flex flex-col gap-10">
-        <div className="flex flex-col gap-3 max-w-xl">
-          <p className="text-xs font-semibold tracking-[0.22em] text-[color:var(--glow-pale-lavender)]">
-            {t.projects.eyebrow}
-          </p>
-          <h2
-            id="projects-heading"
-            className="bg-[image:var(--gradient-text)] bg-clip-text text-transparent [text-wrap:balance]"
-          >
-            {t.projects.title}
-          </h2>
-          <p className="text-[15px] text-[color:var(--text-soft-silver)]">
-            {t.projects.subtitle}
-          </p>
+        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <div className="flex flex-col gap-3 max-w-xl">
+            <p className="text-xs font-semibold tracking-[0.22em] text-[color:var(--glow-pale-lavender)]">
+              {t.projects.eyebrow}
+            </p>
+            <h2
+              id="projects-heading"
+              className="bg-[image:var(--gradient-text)] bg-clip-text text-transparent [text-wrap:balance]"
+            >
+              {t.projects.title}
+            </h2>
+            <p className="text-[15px] text-[color:var(--text-soft-silver)]">
+              {t.projects.subtitle}
+            </p>
+          </div>
+
+          {categoryOptions.length > 1 && (
+            <div
+              role="tablist"
+              aria-label={t.projects.filterLabel}
+              className="flex flex-wrap items-center gap-1.5 self-start md:self-end rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/45 bg-[var(--surface-control)] p-1.5"
+            >
+              {categoryOptions.map((category) => {
+                const isActive = activeCategory === category.key;
+                return (
+                  <button
+                    key={category.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => {
+                      setSelectedCategory(category.key);
+                      setActiveIndex(0);
+                    }}
+                    className={`min-h-[36px] rounded-[8px] px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors duration-200 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)] ${
+                      isActive
+                        ? "bg-[image:var(--gradient-primary)] text-[color:var(--text-on-accent)] shadow-sm"
+                        : "text-[color:var(--text-soft-silver)] hover:bg-[var(--surface-pill)] hover:text-[color:var(--text-pure-white)]"
+                    }`}
+                  >
+                    {category.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {projectsError && (
           <p
             role="alert"
-            className="rounded-[var(--radius-button)] border border-rose-500/40 bg-rose-500/10 dark:bg-rose-950/25 px-4 py-3 text-sm text-rose-700 dark:text-rose-200"
+            className="rounded-[var(--radius-button)] border border-rose-400/40 bg-rose-950/35 px-4 py-3 text-sm text-rose-200"
           >
             {projectsError}
           </p>
@@ -411,6 +592,10 @@ export default function Projects({ onSelectProject }) {
         ) : projects.length === 0 ? (
           <div className="rounded-[20px] border border-[color:var(--border-subtle-silver)]/45 bg-[var(--surface-card)] p-8 text-sm text-[color:var(--text-soft-silver)] backdrop-blur-md">
             No published projects available right now.
+          </div>
+        ) : filteredProjects.length === 0 ? (
+          <div className="rounded-[20px] border border-[color:var(--border-subtle-silver)]/45 bg-[var(--surface-card)] p-8 text-sm text-[color:var(--text-soft-silver)] backdrop-blur-md">
+            {t.projects.emptyCategory}
           </div>
         ) : (
           <div
@@ -483,7 +668,7 @@ export default function Projects({ onSelectProject }) {
                         }%)`,
                   }}
                 >
-                  {projects.map((project) => (
+                  {filteredProjects.map((project) => (
                     <div
                       key={project.id}
                       className={`${
@@ -495,7 +680,10 @@ export default function Projects({ onSelectProject }) {
                       <ProjectCard
                         project={project}
                         onSelectProject={onSelectProject}
-                        viewDetailsLabel={t.projects.viewDetails}
+                        onOpenLightbox={(images, title) =>
+                          setLightboxState({ images, title })
+                        }
+                        labels={t.projects}
                       />
                     </div>
                   ))}
@@ -530,6 +718,15 @@ export default function Projects({ onSelectProject }) {
           </div>
         )}
       </div>
+
+      {lightboxState && (
+        <ImageLightbox
+          images={lightboxState.images}
+          initialIndex={0}
+          title={lightboxState.title}
+          onClose={() => setLightboxState(null)}
+        />
+      )}
     </section>
   );
 }

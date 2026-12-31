@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   FiSend,
   FiCheckCircle,
   FiAlertCircle,
   FiClock,
+  FiCopy,
+  FiCheck,
 } from "react-icons/fi";
 import { FaGithub, FaLinkedin, FaWhatsapp } from "react-icons/fa6";
 import { usePreferences } from "../context/usePreferences";
@@ -56,6 +58,58 @@ export default function Contact() {
   const [status, setStatus] = useState("idle"); // "idle" | "sent"
   const [errorMessage, setErrorMessage] = useState("");
   const [submittedName, setSubmittedName] = useState("");
+  const [copyState, setCopyState] = useState("idle"); // "idle" | "copied" | "error"
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  async function handleCopyEmail() {
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+    }
+
+    let copied = false;
+    if (
+      typeof navigator !== "undefined" &&
+      navigator.clipboard &&
+      typeof navigator.clipboard.writeText === "function"
+    ) {
+      try {
+        await navigator.clipboard.writeText(RECIPIENT_EMAIL);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+
+    if (!copied && typeof document !== "undefined") {
+      try {
+        const helper = document.createElement("textarea");
+        helper.value = RECIPIENT_EMAIL;
+        helper.setAttribute("readonly", "");
+        helper.style.position = "fixed";
+        helper.style.opacity = "0";
+        document.body.appendChild(helper);
+        helper.select();
+        copied = document.execCommand("copy");
+        document.body.removeChild(helper);
+      } catch {
+        copied = false;
+      }
+    }
+
+    setCopyState(copied ? "copied" : "error");
+    copyTimerRef.current = setTimeout(() => {
+      setCopyState("idle");
+      copyTimerRef.current = null;
+    }, 2600);
+  }
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -228,7 +282,7 @@ export default function Contact() {
           src={contactWavesImg}
           alt=""
           referrerPolicy="no-referrer"
-          className="h-full w-full object-cover object-center opacity-25 dark:opacity-70 scale-105"
+          className="h-full w-full object-cover object-center opacity-70 scale-105"
         />
         <div
           className="absolute inset-0"
@@ -280,9 +334,9 @@ export default function Contact() {
             <div
               role="status"
               aria-live="polite"
-              className="relative mx-auto mt-8 flex max-w-lg flex-col items-center justify-center rounded-[18px] border border-emerald-500/40 dark:border-emerald-400/40 bg-emerald-500/10 dark:bg-emerald-950/25 p-8 sm:p-10 text-center shadow-[0_0_30px_rgba(16,185,129,0.12)]"
+              className="relative mx-auto mt-8 flex max-w-lg flex-col items-center justify-center rounded-[18px] border border-[color:var(--border-glass)]/55 bg-[var(--surface-card)] p-8 sm:p-10 text-center shadow-[var(--shadow-card)]"
             >
-              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-emerald-500/45 dark:border-emerald-400/45 bg-emerald-500/15 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300">
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-emerald-400/45 bg-emerald-950/60 text-emerald-300">
                 <FiCheckCircle className="h-6 w-6" aria-hidden="true" />
               </div>
               <h3 className="text-xl font-semibold text-[color:var(--text-pure-white)]">
@@ -299,7 +353,7 @@ export default function Contact() {
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/70 bg-transparent px-5 py-2.5 text-sm font-medium text-[color:var(--text-soft-silver)] transition-colors duration-200 hover:border-[color:var(--glow-soft-violet)] hover:text-[color:var(--text-pure-white)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)] whitespace-nowrap shrink-0"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-[var(--radius-button)] border border-[color:var(--border-glass)]/60 bg-[var(--surface-control)] px-5 py-2.5 text-sm font-medium text-[color:var(--text-silver-white)] transition-colors duration-200 hover:border-[color:var(--glow-soft-violet)] hover:text-[color:var(--text-pure-white)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)] whitespace-nowrap shrink-0"
                 >
                   {t.contact.sendAnother}
                 </button>
@@ -307,10 +361,10 @@ export default function Contact() {
                   href={WHATSAPP_HREF}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-button)] border border-emerald-500/40 dark:border-emerald-400/40 bg-emerald-500/15 dark:bg-emerald-950/45 px-5 py-2.5 text-sm font-medium text-emerald-700 dark:text-emerald-200 transition-colors duration-200 hover:border-emerald-500/75 whitespace-nowrap shrink-0"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-button)] border border-[color:var(--border-glass)]/60 bg-[var(--surface-control)] px-5 py-2.5 text-sm font-medium text-[color:var(--text-silver-white)] transition-colors duration-200 hover:border-[color:var(--glow-soft-violet)] hover:text-[color:var(--text-pure-white)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)] whitespace-nowrap shrink-0"
                 >
                   <FaWhatsapp
-                    className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
+                    className="h-4 w-4 text-[color:var(--glow-pale-lavender)]"
                     aria-hidden="true"
                   />
                   {t.contact.whatsappAction}
@@ -422,7 +476,7 @@ export default function Contact() {
               {errorMessage && (
                 <div
                   role="alert"
-                  className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-[var(--radius-button)] border border-rose-500/40 dark:border-rose-400/40 bg-rose-500/10 dark:bg-rose-950/35 px-4 py-3 text-sm text-rose-700 dark:text-rose-200"
+                  className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-[var(--radius-button)] border border-rose-400/40 bg-rose-950/35 px-4 py-3 text-sm text-rose-200"
                 >
                   <div className="flex items-center gap-2">
                     <FiAlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -433,7 +487,7 @@ export default function Contact() {
                       href={WHATSAPP_HREF}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="underline underline-offset-4 text-emerald-700 dark:text-emerald-300 whitespace-nowrap"
+                      className="underline underline-offset-4 text-[color:var(--glow-pale-lavender)] hover:text-[color:var(--text-pure-white)] whitespace-nowrap"
                     >
                       WhatsApp
                     </a>
@@ -450,7 +504,7 @@ export default function Contact() {
               <button
                 type="submit"
                 disabled={isSending}
-                className="mt-1 inline-flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-[var(--radius-button)] bg-[image:linear-gradient(135deg,#3b1369,#6934a2,#9671b8)] px-6 py-3.5 text-base font-medium text-[color:var(--text-on-accent)] shadow-[0_10px_32px_-6px_rgba(105,52,162,0.55)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_40px_-4px_rgba(105,52,162,0.75)] active:translate-y-0 disabled:opacity-65 disabled:cursor-not-allowed disabled:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-pale-lavender)] whitespace-nowrap shrink-0"
+                className="mt-1 inline-flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-[var(--radius-button)] bg-[image:var(--gradient-primary)] px-6 py-3.5 text-base font-medium text-[color:var(--text-on-accent)] shadow-[0_10px_32px_-6px_rgba(105,52,162,0.55)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_40px_-4px_rgba(105,52,162,0.75)] active:translate-y-0 disabled:opacity-65 disabled:cursor-not-allowed disabled:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-pale-lavender)] whitespace-nowrap shrink-0"
               >
                 <FiSend className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
                 {isSending ? t.contact.sendingButton : t.contact.sendButton}
@@ -458,31 +512,65 @@ export default function Contact() {
             </form>
           )}
 
-          {/* Direct social & WhatsApp links */}
-          <div className="relative mt-8 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 border-t border-[color:var(--border-glass)]/30 pt-6">
+          {/* Direct social, WhatsApp & Copy Email controls */}
+          <div className="relative mt-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-[color:var(--border-glass)]/35 pt-6">
             <span className="text-xs text-[color:var(--text-muted-silver)] text-center sm:text-start">
               {t.contact.directChannels}
             </span>
-            <div className="flex flex-nowrap items-center justify-center gap-4 sm:gap-6">
+            <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2.5 sm:gap-3">
               {contactLinks.map(({ label, href, icon: Icon, external }) => (
                 <a
                   key={label}
                   href={href}
                   target={external ? "_blank" : undefined}
                   rel={external ? "noopener noreferrer" : undefined}
-                  className="group inline-flex min-h-[40px] items-center gap-1.5 sm:gap-2 text-xs sm:text-sm text-[color:var(--text-soft-silver)] transition-colors duration-200 hover:text-[color:var(--text-pure-white)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)] whitespace-nowrap shrink-0"
+                  className="group inline-flex min-h-[40px] items-center gap-2 rounded-[var(--radius-button)] border border-[color:var(--border-glass)]/45 bg-[var(--surface-control)] px-3.5 py-2 text-xs sm:text-sm font-medium text-[color:var(--text-silver-white)] transition-colors duration-200 hover:border-[color:var(--glow-soft-violet)] hover:text-[color:var(--text-pure-white)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)] whitespace-nowrap shrink-0"
                 >
                   <Icon
                     className="h-4 w-4 text-[color:var(--glow-pale-lavender)] transition-transform duration-200 group-hover:-translate-y-0.5"
                     aria-hidden="true"
                   />
-                  <span className="underline decoration-[color:var(--border-glass)]/50 underline-offset-4 group-hover:decoration-[color:var(--glow-soft-violet)]">
-                    {label}
-                  </span>
+                  <span>{label}</span>
                 </a>
               ))}
+
+              <button
+                type="button"
+                onClick={handleCopyEmail}
+                aria-label={`${t.contact.copyEmail}: ${RECIPIENT_EMAIL}`}
+                className={`inline-flex min-h-[40px] items-center gap-2 rounded-[var(--radius-button)] border px-3.5 py-2 text-xs sm:text-sm font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)] whitespace-nowrap shrink-0 ${
+                  copyState === "copied"
+                    ? "border-emerald-400/55 bg-emerald-950/45 text-emerald-200"
+                    : copyState === "error"
+                      ? "border-rose-400/55 bg-rose-950/45 text-rose-200"
+                      : "border-[color:var(--border-glass)]/45 bg-[var(--surface-control)] text-[color:var(--text-silver-white)] hover:border-[color:var(--glow-soft-violet)] hover:text-[color:var(--text-pure-white)]"
+                }`}
+              >
+                {copyState === "copied" ? (
+                  <FiCheck className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+                ) : (
+                  <FiCopy
+                    className="h-4 w-4 text-[color:var(--glow-pale-lavender)]"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>
+                  {copyState === "copied"
+                    ? t.contact.emailCopied
+                    : copyState === "error"
+                      ? t.contact.copyEmailFailed
+                      : t.contact.copyEmail}
+                </span>
+              </button>
             </div>
           </div>
+          <span className="sr-only" aria-live="polite">
+            {copyState === "copied"
+              ? `${t.contact.emailCopied} (${RECIPIENT_EMAIL})`
+              : copyState === "error"
+                ? t.contact.copyEmailFailed
+                : ""}
+          </span>
         </div>
       </div>
     </section>

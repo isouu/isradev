@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, Check, Code2, ExternalLink } from "lucide-react";
+import { ArrowLeft, Check, Code2, ExternalLink, Maximize2 } from "lucide-react";
 import { usePreferences } from "../../context/usePreferences";
 import ProjectImage from "../ProjectImage";
+import ImageLightbox from "./ImageLightbox";
 import { listPublishedProjects } from "../../lib/projectRepository";
 import {
   findShowcaseProjectById,
@@ -32,6 +33,7 @@ export default function ProjectDetailsView({
   const [fetchedProject, setFetchedProject] = useState(null);
   const [fetchedForId, setFetchedForId] = useState("");
   const [error, setError] = useState("");
+  const [lightboxIndex, setLightboxIndex] = useState(null);
 
   useEffect(() => {
     if (hasInitialMatch) {
@@ -181,7 +183,7 @@ export default function ProjectDetailsView({
                         className="inline-flex min-h-[42px] items-center gap-2 rounded-[var(--radius-button)] border border-[color:var(--border-glass)]/60 bg-[var(--surface-nav-btn)] px-5 py-2.5 text-sm font-medium text-[color:var(--text-on-accent)] transition-colors hover:bg-[var(--surface-nav-btn-hover)]"
                       >
                         <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                        <span>Live Demo</span>
+                        <span>{t.projects.liveDemo}</span>
                       </a>
                     )}
                     {isSafeLink(project.repoUrl) && (
@@ -192,7 +194,7 @@ export default function ProjectDetailsView({
                         className="inline-flex min-h-[42px] items-center gap-2 rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/55 bg-[var(--surface-control)] px-5 py-2.5 text-sm font-medium text-[color:var(--text-silver-white)] transition-colors hover:border-[color:var(--glow-soft-violet)] hover:text-[color:var(--text-pure-white)]"
                       >
                         <Code2 className="h-4 w-4" aria-hidden="true" />
-                        <span>GitHub Repository</span>
+                        <span>{t.projects.sourceCode}</span>
                       </a>
                     )}
                   </div>
@@ -201,26 +203,46 @@ export default function ProjectDetailsView({
 
               {galleryImages.length > 0 && (
                 <section aria-label="Project gallery" className="flex flex-col gap-4">
-                  <div className="overflow-hidden rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/35 bg-[var(--surface-media)]">
+                  <button
+                    type="button"
+                    onClick={() => setLightboxIndex(0)}
+                    aria-label={`${project.title} — ${t.projects.viewScreenshot}`}
+                    className="group/shot relative block w-full overflow-hidden rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/35 bg-[var(--surface-media)] text-start transition-colors hover:border-[color:var(--glow-soft-violet)]/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)]"
+                  >
                     <ProjectImage
                       imageUrl={galleryImages[0]}
                       alt={`${project.title} preview`}
-                      className="max-h-[460px] w-full object-cover object-center"
+                      className="max-h-[460px] w-full object-cover object-center transition-transform duration-300 group-hover/shot:scale-[1.02]"
                     />
-                  </div>
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-3 end-3 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-[#08020F]/80 text-white opacity-80 backdrop-blur-md transition-opacity duration-200 group-hover/shot:opacity-100"
+                    >
+                      <Maximize2 className="h-4 w-4" />
+                    </span>
+                  </button>
                   {galleryImages.length > 1 && (
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       {galleryImages.slice(1).map((imgUrl, idx) => (
-                        <div
+                        <button
                           key={`${imgUrl}-${idx}`}
-                          className="overflow-hidden rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/35 bg-[var(--surface-media)]"
+                          type="button"
+                          onClick={() => setLightboxIndex(idx + 1)}
+                          aria-label={`${project.title} ${idx + 2} — ${t.projects.viewScreenshot}`}
+                          className="group/shot relative block w-full overflow-hidden rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/35 bg-[var(--surface-media)] text-start transition-colors hover:border-[color:var(--glow-soft-violet)]/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-soft-violet)]"
                         >
                           <ProjectImage
                             imageUrl={imgUrl}
                             alt={`${project.title} preview ${idx + 2}`}
-                            className="aspect-[16/10] w-full object-cover object-center"
+                            className="aspect-[16/10] w-full object-cover object-center transition-transform duration-300 group-hover/shot:scale-[1.03]"
                           />
-                        </div>
+                          <span
+                            aria-hidden="true"
+                            className="absolute bottom-2.5 end-2.5 inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-[#08020F]/80 text-white opacity-80 backdrop-blur-md transition-opacity duration-200 group-hover/shot:opacity-100"
+                          >
+                            <Maximize2 className="h-3.5 w-3.5" />
+                          </span>
+                        </button>
                       ))}
                     </div>
                   )}
@@ -240,7 +262,7 @@ export default function ProjectDetailsView({
                       } flex flex-col gap-3`}
                     >
                       <h2 className="text-sm font-semibold tracking-wider text-[color:var(--glow-pale-lavender)]">
-                        Key Features
+                        {t.projects.keyFeatures}
                       </h2>
                       <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                         {project.features.map((feature) => (
@@ -262,7 +284,7 @@ export default function ProjectDetailsView({
                 {Array.isArray(project.technologies) &&
                   project.technologies.length > 0 && (
                     <section
-                      aria-label="Technologies used"
+                      aria-label={t.projects.technologiesLabel}
                       className={`${
                         Array.isArray(project.features) &&
                         project.features.length > 0
@@ -271,7 +293,7 @@ export default function ProjectDetailsView({
                       } flex flex-col gap-3`}
                     >
                       <h2 className="text-sm font-semibold tracking-wider text-[color:var(--glow-pale-lavender)]">
-                        Technologies
+                        {t.projects.technologiesLabel}
                       </h2>
                       <ul className="flex flex-wrap gap-2">
                         {project.technologies.map((tech) => (
@@ -290,6 +312,15 @@ export default function ProjectDetailsView({
           </article>
         )}
       </main>
+
+      {lightboxIndex !== null && (
+        <ImageLightbox
+          images={galleryImages}
+          initialIndex={lightboxIndex}
+          title={project?.title || ""}
+          onClose={() => setLightboxIndex(null)}
+        />
+      )}
     </div>
   );
 }

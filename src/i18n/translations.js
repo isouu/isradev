@@ -61,6 +61,17 @@ export const TRANSLATIONS = {
       viewMore: "View more",
       showLess: "Show less",
       viewDetails: "View Details",
+      filterCategories: {
+        all: "All",
+        ai: "AI & Machine Learning",
+        web: "Web Development",
+        mobile: "Mobile Development",
+      },
+      emptyCategory: "No published projects in this category yet.",
+      viewScreenshot: "View full-size screenshot",
+      closeLightbox: "Close image preview",
+      prevImage: "Previous image",
+      nextImage: "Next image",
     },
     skills: {
       eyebrow: "SKILLS",
@@ -90,11 +101,41 @@ export const TRANSLATIONS = {
           summary: "Clean user flows and design systems.",
         },
       },
+      structuredGroups: {
+        ai: {
+          title: "AI & Machine Learning",
+          summary: "Intelligent models, computer vision, and LLM-powered applications.",
+        },
+        languages: {
+          title: "Programming Languages",
+          summary: "Core languages used across AI, web, and mobile engineering.",
+        },
+        frameworks: {
+          title: "Frameworks & Tools",
+          summary: "Modern UI frameworks, backend APIs, design systems, and workflows.",
+        },
+        databases: {
+          title: "Databases",
+          summary: "Relational and NoSQL data modeling, querying, and storage.",
+        },
+      },
     },
     about: {
       eyebrow: "ABOUT",
       title: "Turning ideas into smart, clean products.",
-      bio: "I'm Isra, an AI Engineer and Web & App Developer. I build web and mobile applications focused on clean design and reliable code.",
+      bio: "I'm Isra, an AI Engineer and Web & App Developer. I design and build full-stack web platforms, mobile applications, and intelligent AI systems focused on clean UX and reliable engineering.",
+      profileAlt: "Isra Lamoudi portrait",
+      educationHeading: "Education & Background",
+      education: [
+        {
+          degree: "Master's Degree – Artificial Intelligence",
+          institution: "University of Badji Mokhtar Annaba",
+        },
+        {
+          degree: "Bachelor's Degree – Computer Science",
+          institution: "University of Badji Mokhtar Annaba",
+        },
+      ],
       pillars: [
         {
           title: "AI Engineering",
@@ -136,6 +177,9 @@ export const TRANSLATIONS = {
       whatsappAction: "Message on WhatsApp",
       directChannels: "Direct channels",
       openEmailApp: "Open Email App",
+      copyEmail: "Copy Email",
+      emailCopied: "Email copied!",
+      copyEmailFailed: "Copy unavailable",
       defaultError: "Could not send right now. Please try again later.",
     },
     footer: {
@@ -208,6 +252,17 @@ export const TRANSLATIONS = {
       viewMore: "Voir plus",
       showLess: "Voir moins",
       viewDetails: "Voir les détails",
+      filterCategories: {
+        all: "Tous",
+        ai: "IA & Machine Learning",
+        web: "Développement Web",
+        mobile: "Développement Mobile",
+      },
+      emptyCategory: "Aucun projet publié dans cette catégorie pour le moment.",
+      viewScreenshot: "Voir la capture en grand",
+      closeLightbox: "Fermer l'aperçu",
+      prevImage: "Image précédente",
+      nextImage: "Image suivante",
     },
     skills: {
       eyebrow: "COMPÉTENCES",
@@ -238,11 +293,41 @@ export const TRANSLATIONS = {
           summary: "Parcours clairs et design systems réutilisables.",
         },
       },
+      structuredGroups: {
+        ai: {
+          title: "IA & Machine Learning",
+          summary: "Modèles intelligents, vision par ordinateur et applications LLM.",
+        },
+        languages: {
+          title: "Langages de programmation",
+          summary: "Langages clés utilisés pour l'IA, le web et le mobile.",
+        },
+        frameworks: {
+          title: "Frameworks & Outils",
+          summary: "Frameworks modernes, APIs backend, design systems et outils dev.",
+        },
+        databases: {
+          title: "Bases de données",
+          summary: "Modélisation relationnelle et NoSQL, requêtes et stockage.",
+        },
+      },
     },
     about: {
       eyebrow: "À PROPOS",
       title: "Transformer les idées en produits intelligents et soignés.",
-      bio: "Je suis Isra, ingénieure IA et développeuse Web & Applications. Je conçois des applications web et mobiles axées sur un design épuré et un code fiable.",
+      bio: "Je suis Isra, ingénieure en IA et développeuse Web & Applications. Je conçois et développe des plateformes web, des applications mobiles et des systèmes d'IA axés sur un design épuré et un code fiable.",
+      profileAlt: "Portrait d'Isra Lamoudi",
+      educationHeading: "Formation & Parcours",
+      education: [
+        {
+          degree: "Master – Intelligence Artificielle",
+          institution: "Université Badji Mokhtar Annaba",
+        },
+        {
+          degree: "Licence – Informatique",
+          institution: "Université Badji Mokhtar Annaba",
+        },
+      ],
       pillars: [
         {
           title: "Ingénierie IA",
@@ -284,6 +369,9 @@ export const TRANSLATIONS = {
       whatsappAction: "Écrire sur WhatsApp",
       directChannels: "Canaux directs",
       openEmailApp: "Ouvrir l'app e-mail",
+      copyEmail: "Copier l'e-mail",
+      emailCopied: "E-mail copié !",
+      copyEmailFailed: "Copie indisponible",
       defaultError: "Impossible d'envoyer pour le moment. Veuillez réessayer.",
     },
     footer: {
@@ -355,6 +443,17 @@ export const TRANSLATIONS = {
       viewMore: "عرض المزيد",
       showLess: "عرض أقل",
       viewDetails: "عرض التفاصيل",
+      filterCategories: {
+        all: "الكل",
+        ai: "الذكاء الاصطناعي وتعلم الآلة",
+        web: "تطوير الويب",
+        mobile: "تطوير تطبيقات الموبايل",
+      },
+      emptyCategory: "لا توجد مشاريع منشورة في هذا التصنيف حالياً.",
+      viewScreenshot: "عرض الصورة بالحجم الكامل",
+      closeLightbox: "إغلاق المعاينة",
+      prevImage: "الصورة السابقة",
+      nextImage: "الصورة التالية",
     },
     skills: {
       eyebrow: "المهارات",
@@ -384,11 +483,41 @@ export const TRANSLATIONS = {
           summary: "تجارب مستخدم واضحة وأنظمة تصميم متناسقة.",
         },
       },
+      structuredGroups: {
+        ai: {
+          title: "الذكاء الاصطناعي وتعلم الآلة",
+          summary: "نماذج ذكية، رؤية حاسوبية، وتطبيقات مدعومة بنماذج اللغة.",
+        },
+        languages: {
+          title: "لغات البرمجة",
+          summary: "اللغات الأساسية المستخدمة في هندسة الذكاء الاصطناعي والويب والتطبيقات.",
+        },
+        frameworks: {
+          title: "أطر العمل والأدوات",
+          summary: "أطر تطوير حديثة، واجهات برمجية، أنظمة تصميم وأدوات عمل.",
+        },
+        databases: {
+          title: "قواعد البيانات",
+          summary: "تصميم وإدارة قواعد البيانات العلائقية وغير العلائقية.",
+        },
+      },
     },
     about: {
       eyebrow: "نبذة عني",
       title: "تحويل الأفكار إلى منتجات ذكية وأنيقة.",
-      bio: "أنا إسراء، مهندسة ذكاء اصطناعي ومطورة ويب وتطبيقات. أبني تطبيقات ويب وموبايل تركز على التصميم النظيف والكود الموثوق.",
+      bio: "أنا إسراء، مهندسة ذكاء اصطناعي ومطورة ويب وتطبيقات. أصمم وأبني منصات ويب متكاملة، تطبيقات موبايل، وأنظمة ذكاء اصطناعي تركز على تجربة مستخدم واضحة وكود موثوق.",
+      profileAlt: "صورة إسراء لعمودي",
+      educationHeading: "التعليم والخلفية الأكاديمية",
+      education: [
+        {
+          degree: "ماستر – الذكاء الاصطناعي",
+          institution: "جامعة باجي مختار عنابة",
+        },
+        {
+          degree: "ليسانس – علوم الحاسوب (الإعلام الآلي)",
+          institution: "جامعة باجي مختار عنابة",
+        },
+      ],
       pillars: [
         {
           title: "هندسة الذكاء الاصطناعي",
@@ -429,6 +558,9 @@ export const TRANSLATIONS = {
       whatsappAction: "مراسلة عبر واتساب",
       directChannels: "قنوات التواصل المباشر",
       openEmailApp: "فتح تطبيق البريد",
+      copyEmail: "نسخ البريد",
+      emailCopied: "تم نسخ البريد!",
+      copyEmailFailed: "تعذر النسخ",
       defaultError: "تعذر الإرسال حالياً. يرجى المحاولة لاحقاً.",
     },
     footer: {
