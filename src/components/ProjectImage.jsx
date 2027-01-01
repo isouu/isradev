@@ -29,7 +29,9 @@ export default function ProjectImage({
       if (
         /^\/(?!\/)[a-zA-Z0-9_./-]+$/.test(effectiveSource) ||
         /^https?:\/\//i.test(effectiveSource) ||
-        /^data:image\//i.test(effectiveSource)
+        /^data:image\/(?:png|jpeg|jpg|gif|webp|avif);base64,/i.test(
+          effectiveSource
+        )
       ) {
         setResolvedUrl(effectiveSource);
         return;

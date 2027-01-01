@@ -222,18 +222,26 @@ html {
 .ring-wrap::after {
   content: "";
   position: absolute;
-  inset: -2px;
+  inset: -3px;
   z-index: -1;
   border-radius: inherit;
-  background: conic-gradient(from var(--angle), #290747, #6936a1, #c7b1de, #8454b9, #290747);
-  filter: blur(13px);
-  opacity: 0.4;
+  background: conic-gradient(
+    from var(--angle),
+    rgba(41, 7, 71, 0.25) 0deg,
+    #4c1d95 90deg,
+    #7c3aed 160deg,
+    #d8b4fe 205deg,
+    #7c3aed 250deg,
+    rgba(41, 7, 71, 0.25) 360deg
+  );
+  filter: blur(12px);
+  opacity: 0.62;
   transition: opacity 250ms ease;
-  animation: spin-ring 6s linear infinite;
+  animation: spin-ring 3.5s linear infinite;
 }
 
 .ring-wrap:hover::after {
-  opacity: 0.72;
+  opacity: 0.92;
 }
 
 /* turning ring on the edge */
@@ -245,14 +253,23 @@ html {
   content: "";
   position: absolute;
   inset: 0;
-  padding: 2px;
+  padding: 3px;
   border-radius: inherit;
-  background: conic-gradient(from var(--angle), rgba(150, 113, 184, 0.35), #532189, #9d77c2, #c7b1de, rgba(150, 113, 184, 0.35));
+  background: conic-gradient(
+    from var(--angle),
+    #3b1369 0deg,
+    #3b1369 110deg,
+    #7c3aed 165deg,
+    #e9d5ff 205deg,
+    #a855f7 240deg,
+    #3b1369 300deg,
+    #3b1369 360deg
+  );
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
-  animation: spin-ring 6s linear infinite;
+  animation: spin-ring 3.5s linear infinite;
   pointer-events: none;
 }
 

@@ -26,15 +26,15 @@ export default function Hero() {
         <p className="max-w-xl text-sm sm:text-base leading-relaxed text-[color:var(--text-soft-silver)]">
           {t.hero.tagline}
         </p>
-        <div className="flex flex-col gap-3.5 mt-1 w-full md:max-w-md">
+        <div className="flex flex-col gap-3 mt-1 w-full sm:max-w-sm">
           <ContactButton label={t.hero.contactMe} href="#contact" />
           <a
             href="#projects"
-            className="group flex items-center justify-between px-6 py-4 text-lg sm:text-xl font-bold text-[color:var(--text-silver-white)] bg-white/[0.02] border border-white/15 rounded-[var(--radius-button)] transition-all duration-300 ease-in-out hover:bg-white/[0.06] hover:border-[color:var(--glow-soft-violet)]/65 hover:text-white hover:scale-[1.01] hover:shadow-[var(--shadow-glow)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-pale-lavender)]"
+            className="group flex items-center justify-between px-5 py-3.5 text-base sm:text-[17px] font-bold text-[color:var(--text-silver-white)] bg-white/[0.02] border border-white/15 rounded-[var(--radius-button)] transition-all duration-300 ease-in-out hover:bg-white/[0.06] hover:border-[color:var(--glow-soft-violet)]/65 hover:text-white hover:scale-[1.01] hover:shadow-[var(--shadow-glow)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--glow-pale-lavender)]"
           >
             <span>{t.hero.viewProjects}</span>
             <BsArrowDownRight
-              className="w-5 h-5 transition-transform duration-300 ease-in-out group-hover:translate-x-1 group-hover:translate-y-1 rtl:-scale-x-100"
+              className="w-4 h-4 sm:w-[18px] sm:h-[18px] transition-transform duration-300 ease-in-out group-hover:translate-x-1 group-hover:translate-y-1 rtl:-scale-x-100"
               aria-hidden="true"
             />
           </a>

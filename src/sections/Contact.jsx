@@ -10,10 +10,7 @@ import {
 import { FaGithub, FaLinkedin, FaWhatsapp } from "react-icons/fa6";
 import { usePreferences } from "../context/usePreferences";
 import { parseApiJson } from "../lib/httpJson";
-import {
-  insertContactMessageToSupabase,
-  markContactMessageDeliveredInSupabase,
-} from "../lib/messageRepository";
+import { insertContactMessageToSupabase } from "../lib/messageRepository";
 import contactWavesImg from "../assets/images/contact_purple_waves_1796223413804.jpg";
 
 const RECIPIENT_EMAIL = "lamoudiisra@gmail.com";
@@ -161,9 +158,6 @@ export default function Contact() {
         throw new Error(serverError);
       }
 
-      let emailDelivered = Boolean(result.delivered);
-      let emailDeliveryMethod = result.deliveryMethod || "none";
-
       if (!result.delivered && result.emailJsConfig) {
         const { serviceId, templateId, publicKey, toEmail } =
           result.emailJsConfig;
@@ -193,21 +187,15 @@ export default function Contact() {
           );
 
           if (emailJsRes.ok) {
-            emailDelivered = true;
-            emailDeliveryMethod = "EmailJS";
-            if (result.id) {
-              void fetch(
-                `/api/contact/messages/${encodeURIComponent(result.id)}`,
-                {
-                  method: "PATCH",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    delivered: true,
-                    deliveryMethod: "EmailJS",
-                  }),
-                }
-              ).catch(() => {});
-              void markContactMessageDeliveredInSupabase(result.id, "EmailJS");
+            if (result.id && result.deliveryToken) {
+              void fetch("/api/contact/delivery", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  id: result.id,
+                  token: result.deliveryToken,
+                }),
+              }).catch(() => {});
             }
           } else {
             const emailJsError = await emailJsRes.text().catch(() => "");
@@ -227,13 +215,10 @@ export default function Contact() {
 
       if (!result.savedToSupabase) {
         void insertContactMessageToSupabase({
-          id: result.id,
           name: trimmedName,
           email: trimmedEmail,
           subject: trimmedSubject,
           message: trimmedMessage,
-          delivered: emailDelivered,
-          deliveryMethod: emailDeliveryMethod,
         });
       }
 

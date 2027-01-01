@@ -58,21 +58,28 @@ export function mapMessageRow(row) {
   };
 }
 
+export async function getAdminAuthHeaders() {
+  if (!supabase) return null;
+  try {
+    const { data } = await supabase.auth.getSession();
+    const token = data?.session?.access_token;
+    if (!token) return null;
+    return { Authorization: `Bearer ${token}` };
+  } catch {
+    return null;
+  }
+}
+
 export async function insertContactMessageToSupabase(payload) {
   if (!supabase) return false;
   try {
+    // Send only user-supplied fields to comply with hardened RLS INSERT policy
     const row = {
       name: payload.name,
       email: payload.email,
       subject: payload.subject,
       message: payload.message,
-      delivered: Boolean(payload.delivered),
-      delivery_method: payload.deliveryMethod || "none",
-      delivery_error: payload.deliveryError || null,
     };
-    if (payload.id) {
-      row.id = payload.id;
-    }
 
     const { error } = await supabase.from("contact_messages").insert(row);
     if (error) {
@@ -121,25 +128,34 @@ export async function listContactMessagesFromSupabase() {
 }
 
 export async function fetchCombinedMessages() {
-  const [supabaseRes, apiRes] = await Promise.all([
-    listContactMessagesFromSupabase(),
-    fetch("/api/contact/messages")
-      .then(async (res) => {
-        const parsed = await parseApiJson(res, "Could not load messages.");
-        if (!parsed.ok || !res.ok || !parsed.data.ok) {
-          return {
-            ok: false,
-            messages: [],
-            error: parsed.data?.error || parsed.error,
-          };
-        }
-        return { ok: true, messages: parsed.data.messages || [] };
-      })
-      .catch((err) => ({
+  const authHeaders = await getAdminAuthHeaders();
+  const apiPromise = authHeaders
+    ? fetch("/api/contact/messages", { headers: authHeaders })
+        .then(async (res) => {
+          const parsed = await parseApiJson(res, "Could not load messages.");
+          if (!parsed.ok || !res.ok || !parsed.data.ok) {
+            return {
+              ok: false,
+              messages: [],
+              error: parsed.data?.error || parsed.error,
+            };
+          }
+          return { ok: true, messages: parsed.data.messages || [] };
+        })
+        .catch((err) => ({
+          ok: false,
+          messages: [],
+          error: err instanceof Error ? err.message : "Could not load messages.",
+        }))
+    : Promise.resolve({
         ok: false,
         messages: [],
-        error: err instanceof Error ? err.message : "Could not load messages.",
-      })),
+        error: "Authentication required.",
+      });
+
+  const [supabaseRes, apiRes] = await Promise.all([
+    listContactMessagesFromSupabase(),
+    apiPromise,
   ]);
 
   if (!supabaseRes.supported && !apiRes.ok) {

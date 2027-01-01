@@ -2,7 +2,8 @@ import {
   type ApiRequest,
   type ApiResponse,
   type ContactPayload,
-  checkRateLimit,
+  checkDistributedRateLimit,
+  createDeliveryReceiptToken,
   getPublicEmailJsConfig,
   logContactDeliveryError,
   parseRequestBody,
@@ -18,34 +19,44 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   try {
     if (req.method === "OPTIONS") {
       res.setHeader("Allow", "POST, OPTIONS");
-      return sendJson(res, 200, { ok: true });
+      return sendJson(res, 200, { ok: true }, { noStore: true });
     }
 
     if (req.method !== "POST") {
       res.setHeader("Allow", "POST, OPTIONS");
-      return sendJson(res, 405, {
-        ok: false,
-        error: "Method not allowed.",
-      });
+      return sendJson(
+        res,
+        405,
+        { ok: false, error: "Method not allowed." },
+        { noStore: true }
+      );
     }
 
-    if (!checkRateLimit(req)) {
-      return sendJson(res, 429, {
-        ok: false,
-        code: "RATE_LIMITED",
-        error: "Too many messages. Please try again in a few minutes.",
-      });
+    const limit = await checkDistributedRateLimit(req, "contact-submit", 600, 5);
+    if (!limit.allowed) {
+      res.setHeader("Retry-After", String(limit.retryAfterSec));
+      return sendJson(
+        res,
+        429,
+        {
+          ok: false,
+          code: "RATE_LIMITED",
+          error: "Too many messages. Please try again in a few minutes.",
+        },
+        { noStore: true }
+      );
     }
 
     let parsedBody: unknown;
     try {
       parsedBody = await parseRequestBody(req);
-    } catch (parseErr) {
-      console.error("[Vercel Contact API] Invalid JSON body:", parseErr);
-      return sendJson(res, 400, {
-        ok: false,
-        error: "Invalid JSON request body.",
-      });
+    } catch {
+      return sendJson(
+        res,
+        400,
+        { ok: false, error: "Invalid JSON request body." },
+        { noStore: true }
+      );
     }
 
     const body: ContactPayload =
@@ -58,19 +69,26 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       body.website !== null &&
       (typeof body.website !== "string" || body.website.trim() !== "")
     ) {
-      return sendJson(res, 400, {
-        ok: false,
-        code: "INVALID_SUBMISSION",
-        error: "Invalid form submission.",
-      });
+      return sendJson(
+        res,
+        400,
+        {
+          ok: false,
+          code: "INVALID_SUBMISSION",
+          error: "Invalid form submission.",
+        },
+        { noStore: true }
+      );
     }
 
     const validation = validateContactPayload(body);
     if ("error" in validation) {
-      return sendJson(res, 400, {
-        ok: false,
-        error: validation.error,
-      });
+      return sendJson(
+        res,
+        400,
+        { ok: false, error: validation.error },
+        { noStore: true }
+      );
     }
 
     let delivered = false;
@@ -84,8 +102,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       }
     } catch (err) {
       logContactDeliveryError(err);
-      deliveryError =
-        err instanceof Error ? err.message : "EmailJS delivery failed";
+      deliveryError = "EmailJS delivery failed";
     }
 
     if (!delivered) {
@@ -96,8 +113,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         }
       } catch (err) {
         logContactDeliveryError(err);
-        deliveryError =
-          err instanceof Error ? err.message : "Resend delivery failed";
+        deliveryError = "Resend delivery failed";
       }
     }
 
@@ -109,8 +125,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         }
       } catch (err) {
         logContactDeliveryError(err);
-        deliveryError =
-          err instanceof Error ? err.message : "SMTP delivery failed";
+        deliveryError = "SMTP delivery failed";
       }
     }
 
@@ -122,36 +137,45 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     );
 
     const publicEmailJsConfig = !delivered ? getPublicEmailJsConfig() : null;
+    const deliveryToken =
+      !delivered && publicEmailJsConfig
+        ? createDeliveryReceiptToken(saved.id)
+        : null;
 
     console.log(
-      `[Vercel Contact Form] Received message from "${validation.data.name}" <${validation.data.email}>. Status: ${
+      `[Vercel Contact Form] Message processed. Status: ${
         delivered
           ? `Sent via ${deliveryMethod}`
           : publicEmailJsConfig
             ? "Delegating to browser EmailJS"
-            : "Saved to inbox (email notification not configured)"
+            : "Saved to inbox"
       }`
     );
 
-    return sendJson(res, 200, {
-      ok: true,
-      delivered,
-      deliveryMethod,
-      savedToSupabase,
-      id: saved.id,
-      emailJsConfig: publicEmailJsConfig,
-      message: delivered
-        ? "Message sent and delivered via email."
-        : "Message received and saved to portfolio inbox.",
-    });
-  } catch (err) {
-    console.error("[Vercel Contact API Uncaught Error]:", err);
-    return sendJson(res, 500, {
-      ok: false,
-      error:
-        err instanceof Error
-          ? err.message
-          : "Internal server error while processing message.",
-    });
+    return sendJson(
+      res,
+      200,
+      {
+        ok: true,
+        delivered,
+        deliveryMethod,
+        savedToSupabase,
+        id: saved.id,
+        deliveryToken,
+        emailJsConfig: publicEmailJsConfig,
+        message: delivered
+          ? "Message sent and delivered via email."
+          : "Message received and saved to portfolio inbox.",
+      },
+      { noStore: true }
+    );
+  } catch {
+    console.error("[Vercel Contact API Uncaught Error]: Request failed.");
+    return sendJson(
+      res,
+      500,
+      { ok: false, error: "Internal server error while processing message." },
+      { noStore: true }
+    );
   }
 }

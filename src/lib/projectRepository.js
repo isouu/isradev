@@ -149,20 +149,80 @@ export async function deleteProjectRecord(id) {
   throwIfError(error);
 }
 
+async function detectImageMimeFromFile(file) {
+  const headerBuffer = await file.slice(0, 16).arrayBuffer();
+  const bytes = new Uint8Array(headerBuffer);
+  if (bytes.length < 12) return null;
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "image/jpeg";
+  }
+  if (
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return "image/png";
+  }
+  if (
+    bytes[0] === 0x47 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x38 &&
+    (bytes[4] === 0x37 || bytes[4] === 0x39) &&
+    bytes[5] === 0x61
+  ) {
+    return "image/gif";
+  }
+  if (
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return "image/webp";
+  }
+  if (
+    bytes[4] === 0x66 &&
+    bytes[5] === 0x74 &&
+    bytes[6] === 0x79 &&
+    bytes[7] === 0x70
+  ) {
+    const brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
+    if (brand === "avif" || brand === "avis" || brand === "mif1" || brand === "msf1") {
+      return "image/avif";
+    }
+  }
+  return null;
+}
+
 export async function uploadProjectImage(projectId, file) {
   if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
     throw new Error("Choose a JPEG, PNG, GIF, WebP, or AVIF image.");
   }
-  if (file.size > MAX_IMAGE_SIZE) {
+  if (file.size <= 0 || file.size > MAX_IMAGE_SIZE) {
     throw new Error("Each image must be 10 MB or smaller.");
   }
 
-  const safeExtension = IMAGE_EXTENSIONS[file.type];
+  const detectedMime = await detectImageMimeFromFile(file);
+  if (!detectedMime || !ALLOWED_IMAGE_TYPES.has(detectedMime)) {
+    throw new Error("Selected file content is not a valid image.");
+  }
+
+  const safeExtension = IMAGE_EXTENSIONS[detectedMime];
   const path = `${projectId}/${crypto.randomUUID()}.${safeExtension}`;
   const { error } = await getClient()
     .storage.from(PROJECT_IMAGE_BUCKET)
     .upload(path, file, {
-      contentType: file.type,
+      contentType: detectedMime,
       cacheControl: "3600",
       upsert: false,
     });

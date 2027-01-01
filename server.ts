@@ -2,7 +2,6 @@ import express from "express";
 import type { NextFunction, Request, Response } from "express";
 import nodemailer from "nodemailer";
 import emailjs, { EmailJSResponseStatus } from "@emailjs/nodejs";
-import { rateLimit } from "express-rate-limit";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -23,6 +22,415 @@ const PORT = 3000;
 const HOST = "0.0.0.0";
 const RECIPIENT_EMAIL = process.env.CONTACT_TO_EMAIL || "lamoudiisra@gmail.com";
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const ALLOWED_DELIVERY_METHODS = new Set(["none", "EmailJS", "Resend", "SMTP"]);
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const ALLOWED_IMAGE_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+]);
+const ALLOWED_IMAGE_EXTENSIONS = new Set([
+  "jpg",
+  "jpeg",
+  "png",
+  "gif",
+  "webp",
+  "avif",
+]);
+const MAX_DISTRIBUTED_RL_BUCKETS = 1000;
+const distributedRlFallback = new Map<
+  string,
+  { count: number; resetAt: number }
+>();
+
+function hasPathTraversalAttempt(rawPath: string): boolean {
+  const pathOnly = rawPath.split(/[?#]/)[0] || "";
+  if (
+    !pathOnly.startsWith("/") ||
+    pathOnly.startsWith("//") ||
+    pathOnly.includes("\\") ||
+    pathOnly.includes("\0")
+  ) {
+    return true;
+  }
+  if (/(^|\/)\.\.(\/|$)/.test(pathOnly)) {
+    return true;
+  }
+  if (/%2e|%5c|%00/i.test(pathOnly)) {
+    return true;
+  }
+  try {
+    const decoded = decodeURIComponent(pathOnly);
+    if (
+      decoded.includes("\\") ||
+      decoded.includes("\0") ||
+      /(^|\/)\.\.(\/|$)/.test(decoded)
+    ) {
+      return true;
+    }
+  } catch {
+    return true;
+  }
+  return false;
+}
+
+function detectImageMimeFromBytes(bytes: Buffer): string | null {
+  if (bytes.length < 12) return null;
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "image/jpeg";
+  }
+  if (
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return "image/png";
+  }
+  if (
+    bytes[0] === 0x47 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x38 &&
+    (bytes[4] === 0x37 || bytes[4] === 0x39) &&
+    bytes[5] === 0x61
+  ) {
+    return "image/gif";
+  }
+  if (
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return "image/webp";
+  }
+  if (
+    bytes[4] === 0x66 &&
+    bytes[5] === 0x74 &&
+    bytes[6] === 0x79 &&
+    bytes[7] === 0x70
+  ) {
+    const brand = bytes.subarray(8, 12).toString("ascii");
+    if (
+      brand === "avif" ||
+      brand === "avis" ||
+      brand === "mif1" ||
+      brand === "msf1"
+    ) {
+      return "image/avif";
+    }
+  }
+  return null;
+}
+
+function validateStorageUploadRequest(
+  pathname: string,
+  method: string,
+  contentTypeHeader: string,
+  bodyBuffer: Buffer | undefined
+): string | null {
+  if (method !== "POST" && method !== "PUT") return null;
+  if (!pathname.startsWith("/storage/v1/object/project-images/")) return null;
+
+  const objectPath = pathname.slice("/storage/v1/object/project-images/".length);
+  const extMatch = objectPath.match(/\.([a-z0-9]+)$/i);
+  const ext = extMatch ? extMatch[1].toLowerCase() : "";
+  if (!ALLOWED_IMAGE_EXTENSIONS.has(ext)) {
+    return "Only JPEG, PNG, GIF, WebP, or AVIF image uploads are allowed.";
+  }
+
+  if (!bodyBuffer || bodyBuffer.length === 0) {
+    return "Image upload body is empty.";
+  }
+
+  const normalizedType = contentTypeHeader.split(";")[0].trim().toLowerCase();
+  if (normalizedType === "multipart/form-data") {
+    const boundaryMatch = contentTypeHeader.match(
+      /boundary=(?:"([^"]+)"|([^;\s]+))/i
+    );
+    const boundary = boundaryMatch ? boundaryMatch[1] || boundaryMatch[2] : "";
+    if (!boundary) {
+      return "Invalid multipart upload request.";
+    }
+    const marker = Buffer.from(`--${boundary}`);
+    let pos = bodyBuffer.indexOf(marker);
+    let foundFilePart = false;
+
+    while (pos !== -1) {
+      const partStart = pos + marker.length;
+      if (
+        bodyBuffer.subarray(partStart, partStart + 2).toString("ascii") === "--"
+      ) {
+        break;
+      }
+      const nextPos = bodyBuffer.indexOf(marker, partStart);
+      if (nextPos === -1) break;
+      const headerEnd = bodyBuffer.indexOf(Buffer.from("\r\n\r\n"), partStart);
+      if (headerEnd === -1 || headerEnd > nextPos) {
+        pos = nextPos;
+        continue;
+      }
+      const rawHeaders = bodyBuffer
+        .subarray(partStart, headerEnd)
+        .toString("utf-8");
+      const contentStart = headerEnd + 4;
+      const contentEnd =
+        bodyBuffer[nextPos - 2] === 0x0d && bodyBuffer[nextPos - 1] === 0x0a
+          ? nextPos - 2
+          : nextPos;
+      const partBody = bodyBuffer.subarray(contentStart, contentEnd);
+      if (/filename=/i.test(rawHeaders)) {
+        foundFilePart = true;
+        if (partBody.length > MAX_IMAGE_BYTES) {
+          return "Each image must be 10 MB or smaller.";
+        }
+        const ctMatch = rawHeaders.match(/content-type:\s*([^\r\n;]+)/i);
+        const partMime = ctMatch ? ctMatch[1].trim().toLowerCase() : "";
+        if (!ALLOWED_IMAGE_MIME_TYPES.has(partMime)) {
+          return "Only JPEG, PNG, GIF, WebP, or AVIF image uploads are allowed.";
+        }
+        const detectedMime = detectImageMimeFromBytes(partBody);
+        if (!detectedMime || !ALLOWED_IMAGE_MIME_TYPES.has(detectedMime)) {
+          return "Uploaded file content is not a supported image format.";
+        }
+      }
+      pos = nextPos;
+    }
+
+    if (!foundFilePart) {
+      return "No image file found in upload request.";
+    }
+    return null;
+  }
+
+  if (bodyBuffer.length > MAX_IMAGE_BYTES) {
+    return "Each image must be 10 MB or smaller.";
+  }
+  if (!ALLOWED_IMAGE_MIME_TYPES.has(normalizedType)) {
+    return "Only JPEG, PNG, GIF, WebP, or AVIF image uploads are allowed.";
+  }
+  const detectedMime = detectImageMimeFromBytes(bodyBuffer);
+  if (!detectedMime || !ALLOWED_IMAGE_MIME_TYPES.has(detectedMime)) {
+    return "Uploaded file content is not a supported image format.";
+  }
+  return null;
+}
+
+function getDeliverySigningSecret(): string {
+  return (
+    process.env.CONTACT_SIGNING_SECRET ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.EMAILJS_PRIVATE_KEY ||
+    ""
+  ).trim();
+}
+
+function createDeliveryReceiptToken(
+  messageId: string,
+  ttlSeconds = 600
+): string | null {
+  const secret = getDeliverySigningSecret();
+  if (!secret || !UUID_REGEX.test(messageId)) {
+    return null;
+  }
+  const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+  const sig = crypto
+    .createHmac("sha256", secret)
+    .update(`delivery-receipt:${messageId}.${exp}`)
+    .digest("base64url");
+  return `${exp}.${sig}`;
+}
+
+function verifyDeliveryReceiptToken(messageId: string, token: string): boolean {
+  const secret = getDeliverySigningSecret();
+  if (!secret || !UUID_REGEX.test(messageId) || typeof token !== "string") {
+    return false;
+  }
+  const parts = token.split(".");
+  if (parts.length !== 2) return false;
+  const [expStr, sig] = parts;
+  if (!/^\d+$/.test(expStr) || !sig) return false;
+  const exp = Number(expStr);
+  if (!Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) {
+    return false;
+  }
+  const expected = crypto
+    .createHmac("sha256", secret)
+    .update(`delivery-receipt:${messageId}.${expStr}`)
+    .digest("base64url");
+  const sigBuf = Buffer.from(sig, "utf8");
+  const expectedBuf = Buffer.from(expected, "utf8");
+  if (sigBuf.length !== expectedBuf.length) return false;
+  return crypto.timingSafeEqual(sigBuf, expectedBuf);
+}
+
+function hashRateLimitKey(scope: string, ip: string): string {
+  const salt = (
+    process.env.RATE_LIMIT_SALT ||
+    process.env.CONTACT_SIGNING_SECRET ||
+    "isradev-rl-v1"
+  ).trim();
+  const digest = crypto
+    .createHash("sha256")
+    .update(`${salt}:${scope}:${ip}`)
+    .digest("hex")
+    .slice(0, 32);
+  return `${scope}:${digest}`;
+}
+
+async function checkDistributedRateLimit(
+  req: Request,
+  scope: string,
+  windowSeconds: number,
+  maxRequests: number
+): Promise<{ allowed: boolean; retryAfterSec: number }> {
+  const key = hashRateLimitKey(scope, req.ip || req.socket.remoteAddress || "unknown");
+  const { url, serviceKey } = getSupabaseRestConfig();
+
+  if (url && serviceKey) {
+    try {
+      const rpcRes = await fetch(`${url}/rest/v1/rpc/check_rate_limit`, {
+        method: "POST",
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          p_key: key,
+          p_window_seconds: windowSeconds,
+          p_max_requests: maxRequests,
+        }),
+      });
+      if (rpcRes.ok) {
+        const result = (await rpcRes.json()) as unknown;
+        if (typeof result === "boolean") {
+          return {
+            allowed: result,
+            retryAfterSec: result ? 0 : windowSeconds,
+          };
+        }
+      }
+    } catch {
+      // Fall back to bounded in-memory limiter if RPC is unavailable
+    }
+  }
+
+  const now = Date.now();
+  if (distributedRlFallback.size > MAX_DISTRIBUTED_RL_BUCKETS) {
+    for (const [k, v] of distributedRlFallback.entries()) {
+      if (now > v.resetAt) distributedRlFallback.delete(k);
+    }
+  }
+  const bucket = distributedRlFallback.get(key);
+  if (!bucket || now > bucket.resetAt) {
+    distributedRlFallback.set(key, {
+      count: 1,
+      resetAt: now + windowSeconds * 1000,
+    });
+    return { allowed: true, retryAfterSec: 0 };
+  }
+  if (bucket.count >= maxRequests) {
+    return {
+      allowed: false,
+      retryAfterSec: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)),
+    };
+  }
+  bucket.count += 1;
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+async function verifyAdminRequest(
+  req: Request
+): Promise<
+  { ok: true; userId: string } | { ok: false; status: number; error: string }
+> {
+  const authHeader =
+    typeof req.headers.authorization === "string"
+      ? req.headers.authorization.trim()
+      : "";
+  const match = authHeader.match(/^Bearer\s+(\S+)$/i);
+  const token = match ? match[1].trim() : "";
+  if (!token) {
+    return { ok: false, status: 401, error: "Authentication required." };
+  }
+
+  const { url, anonKey } = getSupabaseRestConfig();
+  if (!url || !anonKey) {
+    return {
+      ok: false,
+      status: 503,
+      error: "Authentication service is not configured.",
+    };
+  }
+
+  try {
+    const userRes = await fetch(`${url}/auth/v1/user`, {
+      method: "GET",
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    if (!userRes.ok) {
+      return { ok: false, status: 401, error: "Invalid or expired session." };
+    }
+    const userData = (await userRes.json()) as { id?: unknown };
+    if (!userData || typeof userData.id !== "string" || !userData.id) {
+      return { ok: false, status: 401, error: "Invalid or expired session." };
+    }
+
+    const adminRes = await fetch(`${url}/rest/v1/rpc/is_project_admin`, {
+      method: "POST",
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: "{}",
+    });
+    if (adminRes.status === 401 || adminRes.status === 403) {
+      return { ok: false, status: 403, error: "Administrator access required." };
+    }
+    if (!adminRes.ok) {
+      return {
+        ok: false,
+        status: 503,
+        error: "Unable to verify administrator privileges.",
+      };
+    }
+    const isAdmin = (await adminRes.json()) as unknown;
+    if (isAdmin !== true) {
+      return { ok: false, status: 403, error: "Administrator access required." };
+    }
+
+    return { ok: true, userId: userData.id };
+  } catch {
+    return {
+      ok: false,
+      status: 503,
+      error: "Unable to verify authentication right now.",
+    };
+  }
+}
+
+function setNoStore(res: Response) {
+  res.setHeader("Cache-Control", "no-store, private");
+  res.setHeader("Pragma", "no-cache");
+}
 
 interface StoredMessage {
   id: string;
@@ -77,16 +485,9 @@ async function saveMessageToSupabase(msg: StoredMessage): Promise<boolean> {
   const apiKey = serviceKey || anonKey;
   if (!url || !apiKey) return false;
 
-  try {
-    const res = await fetch(`${url}/rest/v1/contact_messages`, {
-      method: "POST",
-      headers: {
-        apikey: apiKey,
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-        Prefer: "return=minimal",
-      },
-      body: JSON.stringify({
+  // Anon inserts must only send user-supplied columns to satisfy hardened RLS
+  const body = serviceKey
+    ? {
         id: msg.id,
         name: msg.name,
         email: msg.email,
@@ -96,19 +497,32 @@ async function saveMessageToSupabase(msg: StoredMessage): Promise<boolean> {
         delivery_method: msg.deliveryMethod || "none",
         delivery_error: msg.deliveryError || null,
         created_at: msg.createdAt,
-      }),
+      }
+    : {
+        name: msg.name,
+        email: msg.email,
+        subject: msg.subject,
+        message: msg.message,
+      };
+
+  try {
+    const res = await fetch(`${url}/rest/v1/contact_messages`, {
+      method: "POST",
+      headers: {
+        apikey: apiKey,
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify(body),
     });
     if (!res.ok) {
-      const errBody = await res.text().catch(() => "");
-      console.warn(
-        `Supabase contact_messages insert failed (${res.status}):`,
-        errBody.slice(0, 200)
-      );
+      console.warn(`Supabase contact_messages insert failed (HTTP ${res.status}).`);
       return false;
     }
     return true;
-  } catch (err) {
-    console.warn("Supabase contact_messages insert error:", err);
+  } catch {
+    console.warn("Supabase contact_messages insert error.");
     return false;
   }
 }
@@ -273,6 +687,9 @@ async function markMessageDelivered(
   id: string,
   deliveryMethod: string
 ): Promise<boolean> {
+  const safeMethod = ALLOWED_DELIVERY_METHODS.has(deliveryMethod)
+    ? deliveryMethod
+    : "EmailJS";
   let updated = false;
   try {
     if (fs.existsSync(messagesFile)) {
@@ -284,7 +701,7 @@ async function markMessageDelivered(
           list[index] = {
             ...list[index],
             delivered: true,
-            deliveryMethod,
+            deliveryMethod: safeMethod,
             deliveryError: undefined,
           };
           await fsPromises.writeFile(
@@ -296,8 +713,8 @@ async function markMessageDelivered(
         }
       }
     }
-  } catch (err) {
-    console.error("Failed to update stored message status:", err);
+  } catch {
+    console.error("Failed to update stored message status.");
   }
 
   const { url, serviceKey } = getSupabaseRestConfig();
@@ -315,7 +732,7 @@ async function markMessageDelivered(
           },
           body: JSON.stringify({
             delivered: true,
-            delivery_method: deliveryMethod,
+            delivery_method: safeMethod,
             delivery_error: null,
           }),
         }
@@ -351,31 +768,19 @@ function getPublicEmailJsConfig() {
 
 function logContactDeliveryError(error: unknown) {
   if (error instanceof EmailJSResponseStatus) {
-    const secrets = [
-      process.env.EMAILJS_PUBLIC_KEY,
-      process.env.EMAILJS_PRIVATE_KEY,
-      process.env.VITE_EMAILJS_PUBLIC_KEY,
-      process.env.VITE_EMAILJS_PRIVATE_KEY,
-    ].filter((value): value is string => Boolean(value));
-    const message = secrets.reduce(
-      (text, secret) => text.split(secret).join("[redacted]"),
-      error.text
-    );
     if (error.status === 403) {
       console.warn(
         `EmailJS server-side API disabled (HTTP 403); delegating delivery to browser fallback.`
       );
       return;
     }
-    console.error(
-      `EmailJS delivery failed (HTTP ${error.status}): ${message.slice(0, 500)}`
-    );
+    console.error(`EmailJS delivery failed (HTTP ${error.status}).`);
     return;
   }
 
   console.error(
     "Failed to send contact email:",
-    error instanceof Error ? error.message : "Unknown email delivery error."
+    error instanceof Error ? error.name : "UnknownError"
   );
 }
 
@@ -387,22 +792,23 @@ interface ContactPayload {
   website?: unknown;
 }
 
-const contactRateLimiter = rateLimit({
-  windowMs: 10 * 60 * 1000,
-  limit: 5,
-  standardHeaders: "draft-8",
-  legacyHeaders: false,
-  handler: (_req, res) => {
-    res.status(429).json({
-      ok: false,
-      code: "RATE_LIMITED",
-      error: "Too many messages. Please try again in a few minutes.",
-    });
-  },
-});
-
 function sanitizeHeaderValue(value: string): string {
-  return value.replace(/[\r\n]+/g, " ").trim();
+  let out = "";
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    out += code <= 0x1f || code === 0x7f ? " " : value[i];
+  }
+  return out.replace(/\s+/g, " ").trim();
+}
+
+function sanitizeSmtpDisplayName(value: string): string {
+  return (
+    sanitizeHeaderValue(value)
+      .replace(/["\\<>]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 80) || "Visitor"
+  );
 }
 
 function validateContactPayload(body: ContactPayload) {
@@ -505,8 +911,7 @@ async function sendViaResend(params: {
   });
 
   if (!response.ok) {
-    const errText = await response.text().catch(() => "Unknown Resend error");
-    throw new Error(`Email delivery failed (${response.status}): ${errText}`);
+    throw new Error(`Resend HTTP ${response.status}`);
   }
 
   return true;
@@ -526,6 +931,8 @@ async function sendViaSmtp(params: {
 
   const host = process.env.SMTP_HOST || "smtp.gmail.com";
   const port = Number(process.env.SMTP_PORT) || 465;
+  const safeDisplayName = sanitizeSmtpDisplayName(params.name);
+  const safeSubject = sanitizeHeaderValue(params.subject);
 
   const transporter = nodemailer.createTransport({
     host,
@@ -535,14 +942,14 @@ async function sendViaSmtp(params: {
   });
 
   await transporter.sendMail({
-    from: `"${params.name} via IsraDev" <${user}>`,
+    from: `"${safeDisplayName} via IsraDev" <${user}>`,
     to: RECIPIENT_EMAIL,
-    replyTo: params.email,
-    subject: `[IsraDev Portfolio] ${params.subject}`,
+    replyTo: sanitizeHeaderValue(params.email),
+    subject: `[IsraDev Portfolio] ${safeSubject}`,
     text: [
-      `New contact form message from ${params.name} (${params.email})`,
+      `New contact form message from ${safeDisplayName} (${sanitizeHeaderValue(params.email)})`,
       "",
-      `Subject: ${params.subject}`,
+      `Subject: ${safeSubject}`,
       "",
       params.message,
     ].join("\n"),
@@ -553,6 +960,7 @@ async function sendViaSmtp(params: {
 
 async function startServer() {
   const app = express();
+  app.disable("x-powered-by");
   const httpServer = http.createServer(app);
   const rawTrustProxyHops = process.env.TRUST_PROXY_HOPS?.trim();
   if (rawTrustProxyHops) {
@@ -573,15 +981,44 @@ async function startServer() {
     app.set("trust proxy", false);
   }
 
-  app.use((_req, res, next) => {
+  const isProd = process.env.NODE_ENV === "production";
+  app.use((req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader(
+      "Permissions-Policy",
+      "camera=(), microphone=(), geolocation=(), interest-cohort=()"
+    );
+    if (isProd || req.secure || req.headers["x-forwarded-proto"] === "https") {
+      res.setHeader(
+        "Strict-Transport-Security",
+        "max-age=31536000; includeSubDomains"
+      );
+    }
+    const cspDirectives = [
+      "default-src 'self'",
+      isProd
+        ? "script-src 'self'"
+        : "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' data: https://fonts.gstatic.com",
+      "img-src 'self' data: blob: https:",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.emailjs.com",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      ...(isProd ? ["frame-ancestors 'self'"] : []),
+    ];
+    res.setHeader("Content-Security-Policy", cspDirectives.join("; "));
+    if (isProd) {
+      res.setHeader("X-Frame-Options", "SAMEORIGIN");
+    }
     next();
   });
 
   app.all(
     "/api/supabase/{*splat}",
-    express.raw({ type: "*/*", limit: "12mb" }),
+    express.raw({ type: "*/*", limit: "11mb" }),
     async (req: Request, res: Response) => {
       const supabaseBaseUrl = (
         process.env.SUPABASE_URL ||
@@ -596,14 +1033,41 @@ async function startServer() {
 
       const upstreamPath = req.originalUrl.replace(/^\/api\/supabase/, "") || "/";
       const allowedPrefixes = ["/rest/v1/", "/auth/v1/", "/storage/v1/"];
-      if (!allowedPrefixes.some((prefix) => upstreamPath.startsWith(prefix))) {
+      if (hasPathTraversalAttempt(upstreamPath)) {
         return res.status(403).json({ error: "Unsupported Supabase endpoint." });
       }
 
       try {
-        const targetUrl = new URL(upstreamPath, `${supabaseBaseUrl}/`);
-        if (targetUrl.origin !== new URL(supabaseBaseUrl).origin) {
-          return res.status(403).json({ error: "Invalid upstream target." });
+        const baseUrl = new URL(`${supabaseBaseUrl}/`);
+        const targetUrl = new URL(upstreamPath, baseUrl);
+        if (
+          targetUrl.origin !== baseUrl.origin ||
+          targetUrl.pathname.includes("..") ||
+          !allowedPrefixes.some((prefix) => targetUrl.pathname.startsWith(prefix))
+        ) {
+          return res.status(403).json({ error: "Unsupported Supabase endpoint." });
+        }
+
+        const bodyBuffer =
+          req.method !== "GET" &&
+          req.method !== "HEAD" &&
+          Buffer.isBuffer(req.body) &&
+          req.body.length > 0
+            ? req.body
+            : undefined;
+        const contentTypeHeader =
+          typeof req.headers["content-type"] === "string"
+            ? req.headers["content-type"]
+            : "";
+
+        const uploadValidationError = validateStorageUploadRequest(
+          targetUrl.pathname,
+          req.method,
+          contentTypeHeader,
+          bodyBuffer
+        );
+        if (uploadValidationError) {
+          return res.status(400).json({ error: uploadValidationError });
         }
 
         const forwardHeaders = new Headers();
@@ -637,16 +1101,10 @@ async function startServer() {
           forwardHeaders.set("apikey", fallbackAnonKey);
         }
 
-        const hasBody =
-          req.method !== "GET" &&
-          req.method !== "HEAD" &&
-          Buffer.isBuffer(req.body) &&
-          req.body.length > 0;
-
         const upstreamRes = await fetch(targetUrl.toString(), {
           method: req.method,
           headers: forwardHeaders,
-          body: hasBody ? new Uint8Array(req.body) : undefined,
+          body: bodyBuffer ? new Uint8Array(bodyBuffer) : undefined,
         });
 
         res.setHeader("X-Supabase-Proxy", "1");
@@ -665,11 +1123,8 @@ async function startServer() {
 
         const buf = Buffer.from(await upstreamRes.arrayBuffer());
         return res.status(upstreamRes.status).send(buf);
-      } catch (error) {
-        console.error(
-          "Supabase proxy request failed:",
-          error instanceof Error ? error.message : error
-        );
+      } catch {
+        console.error("Supabase proxy request failed.");
         return res.status(502).json({
           message: "Unable to reach Supabase upstream.",
         });
@@ -677,11 +1132,21 @@ async function startServer() {
     }
   );
 
-  app.use("/api/contact", (req, res, next) => {
-    if (req.method !== "POST") {
+  app.use("/api/contact", async (req, res, next) => {
+    setNoStore(res);
+    if (req.method !== "POST" || req.path !== "/") {
       return next();
     }
-    return contactRateLimiter(req, res, next);
+    const limit = await checkDistributedRateLimit(req, "contact-submit", 600, 5);
+    if (!limit.allowed) {
+      res.setHeader("Retry-After", String(limit.retryAfterSec));
+      return res.status(429).json({
+        ok: false,
+        code: "RATE_LIMITED",
+        error: "Too many messages. Please try again in a few minutes.",
+      });
+    }
+    return next();
   });
   app.use(express.json({ limit: "32kb" }));
 
@@ -723,7 +1188,7 @@ async function startServer() {
           }
         } catch (err) {
           logContactDeliveryError(err);
-          deliveryError = err instanceof Error ? err.message : "EmailJS delivery failed";
+          deliveryError = "EmailJS delivery failed";
         }
 
         // 2. Attempt Resend delivery if not yet delivered
@@ -735,7 +1200,7 @@ async function startServer() {
             }
           } catch (err) {
             logContactDeliveryError(err);
-            deliveryError = err instanceof Error ? err.message : "Resend delivery failed";
+            deliveryError = "Resend delivery failed";
           }
         }
 
@@ -748,7 +1213,7 @@ async function startServer() {
             }
           } catch (err) {
             logContactDeliveryError(err);
-            deliveryError = err instanceof Error ? err.message : "SMTP delivery failed";
+            deliveryError = "SMTP delivery failed";
           }
         }
 
@@ -761,9 +1226,13 @@ async function startServer() {
         );
 
         const publicEmailJsConfig = !delivered ? getPublicEmailJsConfig() : null;
+        const deliveryToken =
+          !delivered && publicEmailJsConfig
+            ? createDeliveryReceiptToken(saved.id)
+            : null;
 
         console.log(
-          `[Contact Form] Received message from "${validation.data.name}" <${validation.data.email}>. Delivery status: ${
+          `[Contact Form] Message processed. Delivery status: ${
             delivered
               ? `Sent via ${deliveryMethod}`
               : publicEmailJsConfig
@@ -778,16 +1247,17 @@ async function startServer() {
           deliveryMethod,
           savedToSupabase,
           id: saved.id,
+          deliveryToken,
           emailJsConfig: publicEmailJsConfig,
           message: delivered
             ? "Message sent and delivered via email."
             : "Message received and saved to portfolio inbox.",
         });
-      } catch (handlerErr) {
-        console.error("[Contact API Error - Uncaught Exception]:", handlerErr);
+      } catch {
+        console.error("[Contact API Error]: Request failed.");
         return res.status(500).json({
           ok: false,
-          error: handlerErr instanceof Error ? handlerErr.message : "Internal server error while processing message.",
+          error: "Internal server error while processing message.",
         });
       }
     }
@@ -804,51 +1274,129 @@ async function startServer() {
     });
   });
 
-  // Get stored messages for admin
-  app.get("/api/contact/messages", async (_req: Request, res: Response) => {
+  // Narrow HMAC-signed delivery receipt for browser-side EmailJS fallback
+  app.post("/api/contact/delivery", async (req: Request, res: Response) => {
     try {
-      const messages = await getStoredMessages();
-      return res.json({ ok: true, messages });
-    } catch (err) {
-      console.error("[API Error] Get messages failed:", err);
-      return res.status(500).json({ ok: false, error: "Failed to retrieve messages." });
+      const limit = await checkDistributedRateLimit(req, "contact-delivery", 600, 10);
+      if (!limit.allowed) {
+        res.setHeader("Retry-After", String(limit.retryAfterSec));
+        return res.status(429).json({
+          ok: false,
+          error: "Too many requests. Please try again later.",
+        });
+      }
+      const id = req.body?.id;
+      const token = req.body?.token;
+      if (
+        typeof id !== "string" ||
+        !UUID_REGEX.test(id) ||
+        typeof token !== "string" ||
+        !token
+      ) {
+        return res.status(400).json({ ok: false, error: "Invalid delivery receipt." });
+      }
+      if (!verifyDeliveryReceiptToken(id, token)) {
+        return res
+          .status(403)
+          .json({ ok: false, error: "Invalid or expired delivery receipt." });
+      }
+      const success = await markMessageDelivered(id, "EmailJS");
+      return res.json({ ok: success });
+    } catch {
+      console.error("[API Error] Delivery receipt update failed.");
+      return res
+        .status(500)
+        .json({ ok: false, error: "Unable to record delivery status." });
     }
   });
 
-  // Update delivery status after browser-side EmailJS fallback succeeds
-  app.patch("/api/contact/messages/:id", async (req: Request, res: Response) => {
-    try {
-      const id = req.params.id;
-      if (!id || typeof id !== "string") {
-        return res.status(400).json({ ok: false, error: "Missing message id." });
-      }
-      const deliveryMethod =
-        typeof req.body?.deliveryMethod === "string" &&
-        req.body.deliveryMethod.trim()
-          ? req.body.deliveryMethod.trim().slice(0, 80)
-          : "EmailJS";
-      const success = await markMessageDelivered(id, deliveryMethod);
-      return res.json({ ok: success });
-    } catch (err) {
-      console.error("[API Error] Update message status failed:", err);
-      return res.status(500).json({ ok: false, error: "Failed to update message status." });
+  // Admin-only guard middleware for all /api/contact/messages endpoints
+  const requireAdminMessagesAuth = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ) => {
+    setNoStore(res);
+    const limit = await checkDistributedRateLimit(req, "admin-messages", 60, 60);
+    if (!limit.allowed) {
+      res.setHeader("Retry-After", String(limit.retryAfterSec));
+      return res.status(429).json({
+        ok: false,
+        error: "Too many requests. Please try again shortly.",
+      });
     }
-  });
+    const auth = await verifyAdminRequest(req);
+    if (!auth.ok) {
+      return res.status(auth.status).json({ ok: false, error: auth.error });
+    }
+    return next();
+  };
 
-  // Delete a message by ID
-  app.delete("/api/contact/messages/:id", async (req: Request, res: Response) => {
-    try {
-      const id = req.params.id;
-      if (!id || typeof id !== "string") {
-        return res.status(400).json({ ok: false, error: "Missing message id." });
+  // Get stored messages for verified admin only
+  app.get(
+    "/api/contact/messages",
+    requireAdminMessagesAuth,
+    async (_req: Request, res: Response) => {
+      try {
+        const messages = await getStoredMessages();
+        return res.json({ ok: true, messages });
+      } catch {
+        console.error("[API Error] Get messages failed.");
+        return res.status(500).json({ ok: false, error: "Failed to retrieve messages." });
       }
-      const success = await deleteStoredMessage(id);
-      return res.json({ ok: success });
-    } catch (err) {
-      console.error("[API Error] Delete message failed:", err);
-      return res.status(500).json({ ok: false, error: "Failed to delete message." });
     }
-  });
+  );
+
+  // Update delivery status (verified admin only)
+  app.patch(
+    "/api/contact/messages/:id",
+    requireAdminMessagesAuth,
+    async (req: Request, res: Response) => {
+      try {
+        const id = req.params.id;
+        if (typeof id !== "string" || !UUID_REGEX.test(id)) {
+          return res.status(400).json({ ok: false, error: "Invalid message id." });
+        }
+        const rawMethod =
+          typeof req.body?.deliveryMethod === "string"
+            ? req.body.deliveryMethod.trim()
+            : "";
+        if (
+          !rawMethod ||
+          !ALLOWED_DELIVERY_METHODS.has(rawMethod) ||
+          rawMethod === "none"
+        ) {
+          return res.status(400).json({ ok: false, error: "Invalid delivery method." });
+        }
+        const success = await markMessageDelivered(id, rawMethod);
+        return res.json({ ok: success });
+      } catch {
+        console.error("[API Error] Update message status failed.");
+        return res
+          .status(500)
+          .json({ ok: false, error: "Failed to update message status." });
+      }
+    }
+  );
+
+  // Delete a message by ID (verified admin only)
+  app.delete(
+    "/api/contact/messages/:id",
+    requireAdminMessagesAuth,
+    async (req: Request, res: Response) => {
+      try {
+        const id = req.params.id;
+        if (typeof id !== "string" || !UUID_REGEX.test(id)) {
+          return res.status(400).json({ ok: false, error: "Invalid message id." });
+        }
+        const success = await deleteStoredMessage(id);
+        return res.json({ ok: success });
+      } catch {
+        console.error("[API Error] Delete message failed.");
+        return res.status(500).json({ ok: false, error: "Failed to delete message." });
+      }
+    }
+  );
 
   // Ensure any unmatched /api/* route returns valid JSON instead of HTML or empty response
   app.all("/api/{*splat}", (_req: Request, res: Response) => {
@@ -858,15 +1406,15 @@ async function startServer() {
     });
   });
 
-  // Global API error handler middleware
+  // Global API error handler middleware (sanitized for clients)
   app.use(
     (
-      err: Error & { status?: number; statusCode?: number },
+      err: Error & { status?: number; statusCode?: number; type?: string },
       _req: Request,
       res: Response,
       _next: NextFunction
     ) => {
-      console.error("[Express Global Error]:", err);
+      console.error("[Express Global Error]:", err?.name || "UnknownError");
       if (!res.headersSent) {
         const status =
           typeof err?.status === "number"
@@ -874,12 +1422,17 @@ async function startServer() {
             : typeof err?.statusCode === "number"
               ? err.statusCode
               : 500;
+        const safeMessage =
+          err?.type === "entity.too.large" || status === 413
+            ? "Request payload exceeds the allowed size limit."
+            : err?.type === "entity.parse.failed" || status === 400
+              ? "Invalid request format."
+              : status >= 500
+                ? "Internal server error."
+                : "Request could not be processed.";
         res.status(status).json({
           ok: false,
-          error:
-            err instanceof Error && err.message
-              ? err.message
-              : "Internal server error",
+          error: safeMessage,
         });
       }
     }

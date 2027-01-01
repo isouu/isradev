@@ -9,7 +9,15 @@ import emailjs, { EmailJSResponseStatus } from "@emailjs/nodejs";
 
 export const RECIPIENT_EMAIL =
   process.env.CONTACT_TO_EMAIL || "lamoudiisra@gmail.com";
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export const ALLOWED_DELIVERY_METHODS = new Set([
+  "none",
+  "EmailJS",
+  "Resend",
+  "SMTP",
+]);
 
 export interface ApiRequest extends IncomingMessage {
   body?: unknown;
@@ -41,51 +49,311 @@ export interface ContactPayload {
   website?: unknown;
 }
 
-const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
-const RATE_LIMIT_MAX = 5;
+const MAX_RATE_LIMIT_BUCKETS = 1000;
 const rateLimitBuckets = new Map<string, { count: number; resetAt: number }>();
 
 const messagesFile = path.join(os.tmpdir(), "isradev-data", "messages.json");
 let memoryMessages: StoredMessage[] = [];
 
+export function applySecurityHeaders(
+  res: ApiResponse,
+  options?: { noStore?: boolean }
+) {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=(), interest-cohort=()"
+  );
+  if (options?.noStore) {
+    res.setHeader("Cache-Control", "no-store, private");
+    res.setHeader("Pragma", "no-cache");
+  }
+}
+
 export function sendJson(
   res: ApiResponse,
   statusCode: number,
-  payload: Record<string, unknown>
+  payload: Record<string, unknown>,
+  options?: { noStore?: boolean }
 ) {
   res.statusCode = statusCode;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
-  res.setHeader("X-Content-Type-Options", "nosniff");
+  applySecurityHeaders(res, options);
   res.end(JSON.stringify(payload));
 }
 
+function getHeaderString(req: ApiRequest, name: string): string {
+  const raw = req.headers[name.toLowerCase()];
+  if (typeof raw === "string") return raw.trim();
+  if (Array.isArray(raw) && raw[0]) return raw[0].trim();
+  return "";
+}
+
 export function getClientIp(req: ApiRequest): string {
-  const forwarded = req.headers["x-forwarded-for"];
-  if (typeof forwarded === "string" && forwarded.trim()) {
-    return forwarded.split(",")[0].trim();
+  // Prefer platform-set headers over spoofable leftmost x-forwarded-for
+  const realIp = getHeaderString(req, "x-real-ip");
+  if (realIp) return realIp;
+
+  const cfIp = getHeaderString(req, "cf-connecting-ip");
+  if (cfIp) return cfIp;
+
+  const vercelForwarded = getHeaderString(req, "x-vercel-forwarded-for");
+  if (vercelForwarded) {
+    const parts = vercelForwarded
+      .split(",")
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
   }
-  if (Array.isArray(forwarded) && forwarded[0]) {
-    return forwarded[0].trim();
+
+  const forwarded = getHeaderString(req, "x-forwarded-for");
+  if (forwarded) {
+    const parts = forwarded
+      .split(",")
+      .map((p) => p.trim())
+      .filter(Boolean);
+    // Use rightmost entry appended by the nearest reverse proxy
+    if (parts.length > 0) return parts[parts.length - 1];
   }
+
   return req.socket?.remoteAddress || "unknown";
 }
 
-export function checkRateLimit(req: ApiRequest): boolean {
-  const ip = getClientIp(req);
-  const now = Date.now();
-  const bucket = rateLimitBuckets.get(ip);
+function hashRateLimitKey(scope: string, ip: string): string {
+  const salt = (process.env.RATE_LIMIT_SALT || process.env.CONTACT_SIGNING_SECRET || "isradev-rl-v1").trim();
+  const digest = crypto
+    .createHash("sha256")
+    .update(`${salt}:${scope}:${ip}`)
+    .digest("hex")
+    .slice(0, 32);
+  return `${scope}:${digest}`;
+}
 
-  if (!bucket || now > bucket.resetAt) {
-    rateLimitBuckets.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
-    return true;
+function checkMemoryRateLimit(
+  key: string,
+  windowMs: number,
+  maxRequests: number
+): { allowed: boolean; retryAfterSec: number } {
+  const now = Date.now();
+  if (rateLimitBuckets.size > MAX_RATE_LIMIT_BUCKETS) {
+    for (const [k, v] of rateLimitBuckets.entries()) {
+      if (now > v.resetAt) rateLimitBuckets.delete(k);
+    }
+    if (rateLimitBuckets.size > MAX_RATE_LIMIT_BUCKETS) {
+      const oldestKey = rateLimitBuckets.keys().next().value;
+      if (oldestKey) rateLimitBuckets.delete(oldestKey);
+    }
   }
 
-  if (bucket.count >= RATE_LIMIT_MAX) {
-    return false;
+  const bucket = rateLimitBuckets.get(key);
+  if (!bucket || now > bucket.resetAt) {
+    rateLimitBuckets.set(key, { count: 1, resetAt: now + windowMs });
+    return { allowed: true, retryAfterSec: 0 };
+  }
+
+  if (bucket.count >= maxRequests) {
+    return {
+      allowed: false,
+      retryAfterSec: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)),
+    };
   }
 
   bucket.count += 1;
-  return true;
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+export async function checkDistributedRateLimit(
+  req: ApiRequest,
+  scope: string,
+  windowSeconds: number,
+  maxRequests: number
+): Promise<{ allowed: boolean; retryAfterSec: number }> {
+  const key = hashRateLimitKey(scope, getClientIp(req));
+  const { url, serviceKey } = getSupabaseRestConfig();
+
+  if (url && serviceKey) {
+    try {
+      const res = await fetch(`${url}/rest/v1/rpc/check_rate_limit`, {
+        method: "POST",
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          p_key: key,
+          p_window_seconds: windowSeconds,
+          p_max_requests: maxRequests,
+        }),
+      });
+      if (res.ok) {
+        const result = (await res.json()) as unknown;
+        if (typeof result === "boolean") {
+          return {
+            allowed: result,
+            retryAfterSec: result ? 0 : windowSeconds,
+          };
+        }
+      }
+    } catch {
+      // Fall back to bounded in-memory limiter if RPC is unavailable
+    }
+  }
+
+  return checkMemoryRateLimit(key, windowSeconds * 1000, maxRequests);
+}
+
+export async function verifyAdminRequest(
+  req: ApiRequest
+): Promise<
+  { ok: true; userId: string } | { ok: false; status: number; error: string }
+> {
+  const authHeader = getHeaderString(req, "authorization");
+  const match = authHeader.match(/^Bearer\s+(\S+)$/i);
+  const token = match ? match[1].trim() : "";
+
+  if (!token) {
+    return {
+      ok: false,
+      status: 401,
+      error: "Authentication required.",
+    };
+  }
+
+  const { url, anonKey } = getSupabaseRestConfig();
+  if (!url || !anonKey) {
+    return {
+      ok: false,
+      status: 503,
+      error: "Authentication service is not configured.",
+    };
+  }
+
+  try {
+    const userRes = await fetch(`${url}/auth/v1/user`, {
+      method: "GET",
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    if (!userRes.ok) {
+      return {
+        ok: false,
+        status: 401,
+        error: "Invalid or expired session.",
+      };
+    }
+
+    const userData = (await userRes.json()) as { id?: unknown };
+    if (!userData || typeof userData.id !== "string" || !userData.id) {
+      return {
+        ok: false,
+        status: 401,
+        error: "Invalid or expired session.",
+      };
+    }
+
+    const adminRes = await fetch(`${url}/rest/v1/rpc/is_project_admin`, {
+      method: "POST",
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: "{}",
+    });
+
+    if (adminRes.status === 401 || adminRes.status === 403) {
+      return {
+        ok: false,
+        status: 403,
+        error: "Administrator access required.",
+      };
+    }
+
+    if (!adminRes.ok) {
+      return {
+        ok: false,
+        status: 503,
+        error: "Unable to verify administrator privileges.",
+      };
+    }
+
+    const isAdmin = (await adminRes.json()) as unknown;
+    if (isAdmin !== true) {
+      return {
+        ok: false,
+        status: 403,
+        error: "Administrator access required.",
+      };
+    }
+
+    return { ok: true, userId: userData.id };
+  } catch {
+    return {
+      ok: false,
+      status: 503,
+      error: "Unable to verify authentication right now.",
+    };
+  }
+}
+
+function getDeliverySigningSecret(): string {
+  return (
+    process.env.CONTACT_SIGNING_SECRET ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.EMAILJS_PRIVATE_KEY ||
+    ""
+  ).trim();
+}
+
+export function createDeliveryReceiptToken(
+  messageId: string,
+  ttlSeconds = 600
+): string | null {
+  const secret = getDeliverySigningSecret();
+  if (!secret || !UUID_REGEX.test(messageId)) {
+    return null;
+  }
+  const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+  const payload = `${messageId}.${exp}`;
+  const sig = crypto
+    .createHmac("sha256", secret)
+    .update(`delivery-receipt:${payload}`)
+    .digest("base64url");
+  return `${exp}.${sig}`;
+}
+
+export function verifyDeliveryReceiptToken(
+  messageId: string,
+  token: string
+): boolean {
+  const secret = getDeliverySigningSecret();
+  if (!secret || !UUID_REGEX.test(messageId) || typeof token !== "string") {
+    return false;
+  }
+  const parts = token.split(".");
+  if (parts.length !== 2) return false;
+  const [expStr, sig] = parts;
+  if (!/^\d+$/.test(expStr) || !sig) return false;
+  const exp = Number(expStr);
+  if (!Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) {
+    return false;
+  }
+  const expected = crypto
+    .createHmac("sha256", secret)
+    .update(`delivery-receipt:${messageId}.${expStr}`)
+    .digest("base64url");
+  const sigBuf = Buffer.from(sig, "utf8");
+  const expectedBuf = Buffer.from(expected, "utf8");
+  if (sigBuf.length !== expectedBuf.length) return false;
+  return crypto.timingSafeEqual(sigBuf, expectedBuf);
+}
+
+export function isValidUuid(id: unknown): id is string {
+  return typeof id === "string" && UUID_REGEX.test(id);
 }
 
 export async function parseRequestBody(req: ApiRequest): Promise<unknown> {
@@ -101,8 +369,15 @@ export async function parseRequestBody(req: ApiRequest): Promise<unknown> {
   }
 
   const chunks: Buffer[] = [];
+  let total = 0;
+  const maxBytes = 32 * 1024;
   for await (const chunk of req) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    total += buf.length;
+    if (total > maxBytes) {
+      throw new Error("Request body too large.");
+    }
+    chunks.push(buf);
   }
   const raw = Buffer.concat(chunks).toString("utf-8").trim();
   if (!raw) return {};
@@ -110,7 +385,20 @@ export async function parseRequestBody(req: ApiRequest): Promise<unknown> {
 }
 
 function sanitizeHeaderValue(value: string): string {
-  return value.replace(/[\r\n]+/g, " ").trim();
+  let out = "";
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    out += code <= 0x1f || code === 0x7f ? " " : value[i];
+  }
+  return out.replace(/\s+/g, " ").trim();
+}
+
+function sanitizeSmtpDisplayName(value: string): string {
+  return sanitizeHeaderValue(value)
+    .replace(/["\\<>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80) || "Visitor";
 }
 
 export function validateContactPayload(body: ContactPayload) {
@@ -169,31 +457,19 @@ export function getPublicEmailJsConfig() {
 
 export function logContactDeliveryError(error: unknown) {
   if (error instanceof EmailJSResponseStatus) {
-    const secrets = [
-      process.env.EMAILJS_PUBLIC_KEY,
-      process.env.EMAILJS_PRIVATE_KEY,
-      process.env.VITE_EMAILJS_PUBLIC_KEY,
-      process.env.VITE_EMAILJS_PRIVATE_KEY,
-    ].filter((value): value is string => Boolean(value));
-    const message = secrets.reduce(
-      (text, secret) => text.split(secret).join("[redacted]"),
-      error.text
-    );
     if (error.status === 403) {
       console.warn(
         "EmailJS server-side API disabled (HTTP 403); delegating delivery to browser fallback."
       );
       return;
     }
-    console.error(
-      `EmailJS delivery failed (HTTP ${error.status}): ${message.slice(0, 500)}`
-    );
+    console.error(`EmailJS delivery failed (HTTP ${error.status}).`);
     return;
   }
 
   console.error(
     "Failed to send contact email:",
-    error instanceof Error ? error.message : "Unknown email delivery error."
+    error instanceof Error ? error.name : "UnknownError"
   );
 }
 
@@ -275,7 +551,7 @@ export async function sendViaResend(params: {
       from: fromAddress,
       to: [RECIPIENT_EMAIL],
       reply_to: params.email,
-      subject: `[IsraDev Portfolio] ${params.subject}`,
+      subject: `[IsraDev Portfolio] ${sanitizeHeaderValue(params.subject)}`,
       text: [
         `New contact form message from ${params.name} (${params.email})`,
         "",
@@ -287,8 +563,7 @@ export async function sendViaResend(params: {
   });
 
   if (!response.ok) {
-    const errText = await response.text().catch(() => "Unknown Resend error");
-    throw new Error(`Email delivery failed (${response.status}): ${errText}`);
+    throw new Error(`Resend HTTP ${response.status}`);
   }
 
   return true;
@@ -308,6 +583,8 @@ export async function sendViaSmtp(params: {
 
   const host = (process.env.SMTP_HOST || "").trim() || "smtp.gmail.com";
   const port = Number((process.env.SMTP_PORT || "").trim()) || 465;
+  const safeDisplayName = sanitizeSmtpDisplayName(params.name);
+  const safeSubject = sanitizeHeaderValue(params.subject);
 
   const transporter = nodemailer.createTransport({
     host,
@@ -317,14 +594,14 @@ export async function sendViaSmtp(params: {
   });
 
   await transporter.sendMail({
-    from: `"${params.name} via IsraDev" <${user}>`,
+    from: `"${safeDisplayName} via IsraDev" <${user}>`,
     to: RECIPIENT_EMAIL,
-    replyTo: params.email,
-    subject: `[IsraDev Portfolio] ${params.subject}`,
+    replyTo: sanitizeHeaderValue(params.email),
+    subject: `[IsraDev Portfolio] ${safeSubject}`,
     text: [
-      `New contact form message from ${params.name} (${params.email})`,
+      `New contact form message from ${safeDisplayName} (${sanitizeHeaderValue(params.email)})`,
       "",
-      `Subject: ${params.subject}`,
+      `Subject: ${safeSubject}`,
       "",
       params.message,
     ].join("\n"),
@@ -355,16 +632,9 @@ async function saveMessageToSupabase(msg: StoredMessage): Promise<boolean> {
   const apiKey = serviceKey || anonKey;
   if (!url || !apiKey) return false;
 
-  try {
-    const res = await fetch(`${url}/rest/v1/contact_messages`, {
-      method: "POST",
-      headers: {
-        apikey: apiKey,
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-        Prefer: "return=minimal",
-      },
-      body: JSON.stringify({
+  // Anon inserts must only send user-supplied columns to satisfy hardened RLS
+  const body = serviceKey
+    ? {
         id: msg.id,
         name: msg.name,
         email: msg.email,
@@ -374,20 +644,33 @@ async function saveMessageToSupabase(msg: StoredMessage): Promise<boolean> {
         delivery_method: msg.deliveryMethod || "none",
         delivery_error: msg.deliveryError || null,
         created_at: msg.createdAt,
-      }),
+      }
+    : {
+        name: msg.name,
+        email: msg.email,
+        subject: msg.subject,
+        message: msg.message,
+      };
+
+  try {
+    const res = await fetch(`${url}/rest/v1/contact_messages`, {
+      method: "POST",
+      headers: {
+        apikey: apiKey,
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify(body),
     });
 
     if (!res.ok) {
-      const errBody = await res.text().catch(() => "");
-      console.warn(
-        `Supabase contact_messages insert failed (${res.status}):`,
-        errBody.slice(0, 200)
-      );
+      console.warn(`Supabase contact_messages insert failed (HTTP ${res.status}).`);
       return false;
     }
     return true;
-  } catch (err) {
-    console.warn("Supabase contact_messages insert error:", err);
+  } catch {
+    console.warn("Supabase contact_messages insert error.");
     return false;
   }
 }
@@ -482,8 +765,8 @@ export async function saveMessage(
       JSON.stringify(list, null, 2),
       "utf-8"
     );
-  } catch (err) {
-    console.error("Failed to persist contact message to /tmp:", err);
+  } catch {
+    console.error("Failed to persist contact message to /tmp.");
   }
 
   const savedToSupabase = await saveMessageToSupabase(newMsg);
@@ -499,8 +782,8 @@ export async function getStoredMessages(): Promise<StoredMessage[]> {
       const list = JSON.parse(raw);
       if (Array.isArray(list)) localMessages = list;
     }
-  } catch (err) {
-    console.error("Failed to read stored messages:", err);
+  } catch {
+    console.error("Failed to read stored messages.");
   }
 
   const supabaseMessages = await getMessagesFromSupabase();
@@ -523,10 +806,18 @@ export async function markMessageDelivered(
   id: string,
   deliveryMethod: string
 ): Promise<boolean> {
+  const safeMethod = ALLOWED_DELIVERY_METHODS.has(deliveryMethod)
+    ? deliveryMethod
+    : "EmailJS";
   let updated = false;
   memoryMessages = memoryMessages.map((m) =>
     m.id === id
-      ? { ...m, delivered: true, deliveryMethod, deliveryError: undefined }
+      ? {
+          ...m,
+          delivered: true,
+          deliveryMethod: safeMethod,
+          deliveryError: undefined,
+        }
       : m
   );
 
@@ -540,7 +831,7 @@ export async function markMessageDelivered(
           list[index] = {
             ...list[index],
             delivered: true,
-            deliveryMethod,
+            deliveryMethod: safeMethod,
             deliveryError: undefined,
           };
           await fsPromises.writeFile(
@@ -552,8 +843,8 @@ export async function markMessageDelivered(
         }
       }
     }
-  } catch (err) {
-    console.error("Failed to update stored message status:", err);
+  } catch {
+    console.error("Failed to update stored message status.");
   }
 
   const { url, serviceKey } = getSupabaseRestConfig();
@@ -571,7 +862,7 @@ export async function markMessageDelivered(
           },
           body: JSON.stringify({
             delivered: true,
-            delivery_method: deliveryMethod,
+            delivery_method: safeMethod,
             delivery_error: null,
           }),
         }
@@ -595,16 +886,18 @@ export async function deleteStoredMessage(id: string): Promise<boolean> {
       const list: StoredMessage[] = JSON.parse(raw);
       if (Array.isArray(list)) {
         const filtered = list.filter((m) => m.id !== id);
-        await fsPromises.writeFile(
-          messagesFile,
-          JSON.stringify(filtered, null, 2),
-          "utf-8"
-        );
-        deleted = true;
+        if (filtered.length !== list.length) {
+          await fsPromises.writeFile(
+            messagesFile,
+            JSON.stringify(filtered, null, 2),
+            "utf-8"
+          );
+          deleted = true;
+        }
       }
     }
-  } catch (err) {
-    console.error("Failed to delete stored message:", err);
+  } catch {
+    console.error("Failed to delete stored message.");
   }
 
   const { url, serviceKey } = getSupabaseRestConfig();

@@ -16,10 +16,22 @@ import { parseApiJson } from "../../lib/httpJson";
 import {
   deleteContactMessageFromSupabase,
   fetchCombinedMessages,
+  getAdminAuthHeaders,
   getSeenMessageIds,
   markMessageIdsAsSeen,
 } from "../../lib/messageRepository";
 import { supabase } from "../../lib/supabaseClient";
+
+const SAFE_MAILTO_EMAIL_REGEX = /^[^\s@?&#\r\n]+@[^\s@?&#\r\n]+\.[^\s@?&#\r\n]+$/;
+
+function buildSafeMailtoHref(email, subject) {
+  const safeEmail =
+    typeof email === "string" && SAFE_MAILTO_EMAIL_REGEX.test(email.trim())
+      ? email.trim()
+      : "";
+  if (!safeEmail) return "#";
+  return `mailto:${safeEmail}?subject=${encodeURIComponent(`Re: ${subject || ""}`)}`;
+}
 
 const buttonClassName =
   "inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/60 bg-[var(--surface-control)] px-3.5 py-1.5 text-xs font-medium text-[color:var(--text-soft-silver)] transition-colors hover:border-[color:var(--glow-soft-violet)] hover:text-[color:var(--text-pure-white)] whitespace-nowrap shrink-0";
@@ -149,22 +161,31 @@ export default function MessagesManager({
     setIsDeleting(true);
     setError("");
     try {
+      const authHeaders = await getAdminAuthHeaders();
+      const apiDeletePromise = authHeaders
+        ? fetch(`/api/contact/messages/${encodeURIComponent(id)}`, {
+            method: "DELETE",
+            headers: authHeaders,
+          })
+            .then(async (res) => {
+              const parsed = await parseApiJson(res, "Failed to delete message.");
+              return {
+                ok: parsed.ok && res.ok && Boolean(parsed.data?.ok),
+                error: parsed.data?.error || parsed.error,
+              };
+            })
+            .catch((err) => ({
+              ok: false,
+              error: err instanceof Error ? err.message : "Failed to delete message.",
+            }))
+        : Promise.resolve({
+            ok: false,
+            error: "Authentication required.",
+          });
+
       const [supabaseDeleted, apiResult] = await Promise.all([
         deleteContactMessageFromSupabase(id),
-        fetch(`/api/contact/messages/${encodeURIComponent(id)}`, {
-          method: "DELETE",
-        })
-          .then(async (res) => {
-            const parsed = await parseApiJson(res, "Failed to delete message.");
-            return {
-              ok: parsed.ok && res.ok && Boolean(parsed.data?.ok),
-              error: parsed.data?.error || parsed.error,
-            };
-          })
-          .catch((err) => ({
-            ok: false,
-            error: err instanceof Error ? err.message : "Failed to delete message.",
-          })),
+        apiDeletePromise,
       ]);
 
       if (!supabaseDeleted && !apiResult.ok) {
@@ -305,9 +326,7 @@ export default function MessagesManager({
                           </span>
                         )}
                         <a
-                          href={`mailto:${item.email}?subject=${encodeURIComponent(
-                            `Re: ${item.subject}`
-                          )}`}
+                          href={buildSafeMailtoHref(item.email, item.subject)}
                           className="inline-flex items-center gap-1 text-xs text-[color:var(--glow-pale-lavender)] hover:underline truncate"
                         >
                           <FiMail className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -358,9 +377,7 @@ export default function MessagesManager({
                     )}
 
                     <a
-                      href={`mailto:${item.email}?subject=${encodeURIComponent(
-                        `Re: ${item.subject}`
-                      )}`}
+                      href={buildSafeMailtoHref(item.email, item.subject)}
                       className="inline-flex min-h-[34px] items-center gap-1 rounded-[var(--radius-button)] border border-[color:var(--border-subtle-silver)]/55 bg-[var(--surface-control)] px-2.5 py-1 text-xs font-medium text-[color:var(--text-soft-silver)] transition-colors hover:border-[color:var(--glow-soft-violet)] hover:text-[color:var(--text-pure-white)]"
                     >
                       <FiCornerUpLeft className="h-3.5 w-3.5" aria-hidden="true" />
